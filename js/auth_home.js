@@ -60,6 +60,20 @@
     }
   }
 
+  function decodeJwtPayload(jwt) {
+    try {
+      const part = String(jwt || '').split('.')[1];
+      if (!part) return null;
+      const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = b64 + '==='.slice((b64.length + 3) % 4);
+      const bin = atob(padded);
+      const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch (_) {
+      return null;
+    }
+  }
+
   function loadUsers() {
     try {
       const obj = JSON.parse(localStorage.getItem(USERS_KEY) || '{}');
@@ -128,6 +142,7 @@
     const errorBox = document.getElementById('authErrorBox');
     const googleBtn = document.getElementById('googleSignInBtn');
     const googleBtnText = document.getElementById('googleBtnText');
+    const gisOfficialMount = document.getElementById('gisOfficialMount');
     const guestBtn = document.getElementById('guestExploreBtn');
     const forgotBtn = document.getElementById('authForgotBtn');
     const returnWorkBtn = document.getElementById('homeReturnWorkBtn');
@@ -136,6 +151,7 @@
     const googleModal = document.getElementById('googleAccountModal');
     const googleModalClose = document.getElementById('closeGoogleModalBtn');
     const gisOriginCode = document.getElementById('gisOriginCode');
+    const gisCopyOriginBtn = document.getElementById('gisCopyOriginBtn');
     const gisRealConfigForm = document.getElementById('googleRealConfigForm');
     const gisClientIdInput = document.getElementById('gisClientIdInput');
     const gisFirebaseKeyInput = document.getElementById('gisFirebaseKeyInput');
@@ -200,7 +216,58 @@
       if (submitBtn) {
         submitBtn.textContent = isSignup ? '✨ CREATE ACCOUNT & LAUNCH' : '🚀 SIGN IN TO WORKSPACE';
       }
+      renderOfficialGoogleButtonIfReady();
       showAuthError('');
+    }
+
+    function handleGisCredential(response) {
+      const payload = decodeJwtPayload(response?.credential);
+      if (!payload || !payload.email) {
+        showAuthError('Google Sign-In did not return a valid profile.');
+        return;
+      }
+      completeSignIn({
+        name: payload.name || payload.given_name || payload.email.split('@')[0],
+        email: payload.email,
+        provider: 'google-gis',
+        avatar: '🔵',
+        picture: payload.picture || '',
+      });
+    }
+
+    let gisRetryCount = 0;
+    function renderOfficialGoogleButtonIfReady() {
+      const cfg = global.MindfluxCloud ? global.MindfluxCloud.getCloudConfig() : {};
+      if (!gisOfficialMount || !cfg.googleClientId || (cfg.firebaseApiKey && cfg.firebaseAuthDomain)) {
+        if (gisOfficialMount) gisOfficialMount.classList.add('hidden');
+        if (googleBtn) googleBtn.classList.remove('hidden');
+        return;
+      }
+      if (!global.google?.accounts?.id) {
+        if (gisRetryCount < 15) {
+          gisRetryCount += 1;
+          setTimeout(renderOfficialGoogleButtonIfReady, 350);
+        }
+        return;
+      }
+      try {
+        global.google.accounts.id.initialize({
+          client_id: cfg.googleClientId,
+          callback: handleGisCredential,
+          auto_select: false,
+        });
+        gisOfficialMount.innerHTML = '';
+        global.google.accounts.id.renderButton(gisOfficialMount, {
+          theme: 'outline',
+          size: 'large',
+          type: 'standard',
+          shape: 'pill',
+          text: authMode === 'signup' ? 'signup_with' : 'signin_with',
+          width: 310,
+        });
+        gisOfficialMount.classList.remove('hidden');
+        if (googleBtn) googleBtn.classList.add('hidden');
+      } catch (_) {}
     }
 
     function applyPageVisibility(showHomeExplicitly = false) {
@@ -494,6 +561,15 @@
       }
     });
 
+    gisCopyOriginBtn?.addEventListener('click', () => {
+      const originTxt = gisOriginCode?.textContent || global.location?.origin || 'https://lakshyan912.github.io';
+      if (global.MindfluxAppBridge?.copyText) {
+        global.MindfluxAppBridge.copyText(originTxt, `📋 Copied origin: ${originTxt}`);
+      } else if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(originTxt).catch(() => {});
+      }
+    });
+
     gisRealConfigForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const cid = String(gisClientIdInput?.value || '').trim();
@@ -509,6 +585,7 @@
           firebaseApiKey: fKey,
           firebaseAuthDomain: fDom,
         });
+        renderOfficialGoogleButtonIfReady();
         await launchRealGoogleOAuth(updated);
       }
     });

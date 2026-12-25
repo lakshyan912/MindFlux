@@ -92,6 +92,7 @@
           <button type="button" class="mini-btn auth-mode-tab" data-auth-tab="signup">✨ Sign Up</button>
         </div>
 
+        <div id="gisOfficialMount" class="hidden" style="display:flex; justify-content:center;"></div>
         <button id="googleSignInBtn" class="btn btn-google" type="button">
           <span class="google-g-mark" aria-hidden="true">G</span>
           <span id="googleBtnText">Sign in with Google</span>
@@ -1221,7 +1222,12 @@
         </p>
         <div class="gis-steps-box">
           <div>1. In Google Cloud Console → <em>Credentials → Create OAuth Client ID (Web application)</em>, add this origin to <strong>Authorized JavaScript origins</strong>:</div>
-          <code id="gisOriginCode" class="gis-origin-pill">https://lakshyan912.github.io</code>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <code id="gisOriginCode" class="gis-origin-pill">https://lakshyan912.github.io</code>
+            <button id="gisCopyOriginBtn" class="mini-btn" type="button">📋 Copy Origin</button>
+            <a class="mini-btn" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">🔗 Google Cloud Console</a>
+            <a class="mini-btn" href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">🔗 Firebase Console</a>
+          </div>
           <div>2. Paste your public <code>*.apps.googleusercontent.com</code> Client ID below (or Firebase API Key + Auth Domain) and click <strong>Launch Real Google Sign-In</strong>:</div>
         </div>
         <form id="googleRealConfigForm" class="eco-form-card">
@@ -1256,6 +1262,7 @@
   <script src="js/sound.js"></script>
   <script src="js/autocorrect.js"></script>
   <script src="js/synthesizer.js"></script>
+  <script src="js/auth_config.js"></script>
   <script src="js/cloud_bridge.js"></script>
   <script src="js/flux_capsule.js"></script>
   <script src="js/flux_vault.js"></script>

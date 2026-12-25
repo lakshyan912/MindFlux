@@ -127,23 +127,24 @@
   }
 
   function getCloudConfig() {
+    const pub = global.MINDFLUX_PUBLIC_AUTH_CONFIG || {};
     try {
       const parsed = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}');
       return {
-        firebaseDbUrl: String(parsed.firebaseDbUrl || '').trim().replace(/\/+$/, ''),
-        firebaseApiKey: String(parsed.firebaseApiKey || '').trim(),
-        firebaseAuthDomain: String(parsed.firebaseAuthDomain || '').trim(),
-        googleClientId: String(parsed.googleClientId || '').trim(),
+        firebaseDbUrl: String(parsed.firebaseDbUrl || pub.firebaseDbUrl || '').trim().replace(/\/+$/, ''),
+        firebaseApiKey: String(parsed.firebaseApiKey || pub.firebaseApiKey || '').trim(),
+        firebaseAuthDomain: String(parsed.firebaseAuthDomain || pub.firebaseAuthDomain || '').trim(),
+        googleClientId: String(parsed.googleClientId || pub.googleClientId || '').trim(),
         aiProxyUrl: String(parsed.aiProxyUrl || '').trim(),
         memberName: String(parsed.memberName || 'Explorer').trim().slice(0, 28) || 'Explorer',
         sessionGeminiKey: String(sessionStorage.getItem(GEMINI_SESSION_KEY) || '').trim(),
       };
     } catch (_) {
       return {
-        firebaseDbUrl: '',
-        firebaseApiKey: '',
-        firebaseAuthDomain: '',
-        googleClientId: '',
+        firebaseDbUrl: String(pub.firebaseDbUrl || '').trim(),
+        firebaseApiKey: String(pub.firebaseApiKey || '').trim(),
+        firebaseAuthDomain: String(pub.firebaseAuthDomain || '').trim(),
+        googleClientId: String(pub.googleClientId || '').trim(),
         aiProxyUrl: '',
         memberName: 'Explorer',
         sessionGeminiKey: '',
