@@ -10,6 +10,12 @@
 
   const SESSION_KEY = 'mindflux_auth_session_v1';
   const USERS_KEY = 'mindflux_local_users_v1';
+  const SAVED_EMAILS_KEY = 'mindflux_remembered_emails_v1';
+
+  const DEFAULT_QUICK_ACCOUNTS = [
+    { name: 'Lakshyan', email: 'lakshyan@gmail.com', avatar: '🚀' },
+    { name: 'Parnika', email: 'parnika@gmail.com', avatar: '🦄' },
+  ];
 
   let firebaseLoaderPromise = null;
   let firebaseAuthInstance = null;
@@ -85,6 +91,46 @@
 
   function saveUsers(map) {
     localStorage.setItem(USERS_KEY, JSON.stringify(map));
+  }
+
+  function loadRememberedAccounts() {
+    let saved = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem(SAVED_EMAILS_KEY) || '[]');
+      if (Array.isArray(parsed)) saved = parsed;
+    } catch (_) {}
+    const merged = [];
+    const seen = new Set();
+    for (const item of [...saved, ...DEFAULT_QUICK_ACCOUNTS]) {
+      const email = String(item?.email || '').trim().toLowerCase();
+      if (!email || seen.has(email)) continue;
+      seen.add(email);
+      merged.push({
+        name: String(item?.name || email.split('@')[0]).trim(),
+        email,
+        avatar: item?.avatar || '🔵',
+      });
+    }
+    return merged;
+  }
+
+  function rememberAccount(acc) {
+    const email = String(acc?.email || '').trim().toLowerCase();
+    if (!email || email.endsWith('@mindflux.local')) return;
+    let saved = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem(SAVED_EMAILS_KEY) || '[]');
+      if (Array.isArray(parsed)) saved = parsed;
+    } catch (_) {}
+    const next = [
+      {
+        name: String(acc?.name || email.split('@')[0]).trim(),
+        email,
+        avatar: acc?.avatar || '🔵',
+      },
+      ...saved.filter((item) => String(item?.email || '').trim().toLowerCase() !== email),
+    ].slice(0, 8);
+    localStorage.setItem(SAVED_EMAILS_KEY, JSON.stringify(next));
   }
 
   function loadExternalScript(src) {
@@ -163,19 +209,14 @@
     const forgotBtn = document.getElementById('authForgotBtn');
     const returnWorkBtn = document.getElementById('homeReturnWorkBtn');
 
-    // Google Setup / OAuth Modal elements
+    // Google / Email Account Confirmation Picker Modal elements
     const googleModal = document.getElementById('googleAccountModal');
     const googleModalClose = document.getElementById('closeGoogleModalBtn');
-    const gisOriginCode = document.getElementById('gisOriginCode');
-    const gisCopyOriginBtn = document.getElementById('gisCopyOriginBtn');
-    const gisRealConfigForm = document.getElementById('googleRealConfigForm');
-    const gisSupabaseUrlInput = document.getElementById('gisSupabaseUrlInput');
-    const gisSupabaseKeyInput = document.getElementById('gisSupabaseKeyInput');
-    const gisClientIdInput = document.getElementById('gisClientIdInput');
-    const gisFirebaseKeyInput = document.getElementById('gisFirebaseKeyInput');
-    const gisFirebaseDomainInput = document.getElementById('gisFirebaseDomainInput');
-    const gisSetupErrorBox = document.getElementById('gisSetupErrorBox');
-    const googleSwitchSignupBtn = document.getElementById('googleSwitchSignupBtn');
+    const googleSavedAccountsList = document.getElementById('googleSavedAccountsList');
+    const googleCustomForm = document.getElementById('googleCustomForm');
+    const googleCustomName = document.getElementById('googleCustomName');
+    const googleCustomEmail = document.getElementById('googleCustomEmail');
+    const googlePickerErrorBox = document.getElementById('googlePickerErrorBox');
 
     // Topbar nav elements in Protected Dashboard
     const topUserLabel = document.getElementById('topUserBadge');
@@ -208,15 +249,15 @@
       errorBox.classList.remove('hidden');
     }
 
-    function showGisError(msg) {
-      if (!gisSetupErrorBox) return;
+    function showPickerError(msg) {
+      if (!googlePickerErrorBox) return;
       if (!msg) {
-        gisSetupErrorBox.classList.add('hidden');
-        gisSetupErrorBox.textContent = '';
+        googlePickerErrorBox.classList.add('hidden');
+        googlePickerErrorBox.textContent = '';
         return;
       }
-      gisSetupErrorBox.textContent = msg;
-      gisSetupErrorBox.classList.remove('hidden');
+      googlePickerErrorBox.textContent = msg;
+      googlePickerErrorBox.classList.remove('hidden');
     }
 
     function applyPageVisibility(showHomeExplicitly = false) {
@@ -259,9 +300,10 @@
         picture: user.picture || '',
         signedInAt: Date.now(),
       };
+      rememberAccount(session);
       saveSession(session);
       showAuthError('');
-      showGisError('');
+      showPickerError('');
       if (googleModal) googleModal.classList.add('hidden');
       if (global.MindfluxAudio) global.MindfluxAudio.playVictory();
       applyPageVisibility(false);
@@ -351,14 +393,12 @@
           });
           if (error) {
             showAuthError(error.message);
-            showGisError(error.message);
             return false;
           }
           return true;
         } catch (err) {
           const msg = err?.message || 'Supabase Google OAuth could not start.';
           showAuthError(msg);
-          showGisError(msg);
           return false;
         }
       }
@@ -382,7 +422,6 @@
         } catch (err) {
           const msg = err?.message || 'Firebase Google sign-in cancelled or domain not authorized.';
           showAuthError(msg);
-          showGisError(msg);
           return false;
         }
       }
@@ -392,7 +431,6 @@
         if (!global.google?.accounts?.oauth2) {
           const waitMsg = 'Google Sign-In library is still loading — try again in a second or check ad-blocker settings.';
           showAuthError(waitMsg);
-          showGisError(waitMsg);
           return false;
         }
         try {
@@ -404,7 +442,6 @@
               if (!tokenResponse || tokenResponse.error || !tokenResponse.access_token) {
                 const msg = tokenResponse?.error_description || tokenResponse?.error || 'Google Sign-In was cancelled.';
                 showAuthError(msg);
-                showGisError(msg);
                 return;
               }
               try {
@@ -429,7 +466,6 @@
         } catch (err) {
           const msg = err?.message || 'Could not launch Google OAuth popup. Check Authorized JavaScript Origins.';
           showAuthError(msg);
-          showGisError(msg);
           return false;
         }
       }
@@ -484,18 +520,45 @@
       }
     }
 
-    function openGoogleConfigModal() {
-      const cfg = global.MindfluxCloud ? global.MindfluxCloud.getCloudConfig() : {};
-      if (gisOriginCode) {
-        gisOriginCode.textContent = global.location?.origin || 'https://lakshyan912.github.io';
+    function renderSavedAccountsList() {
+      if (!googleSavedAccountsList) return;
+      const accounts = loadRememberedAccounts();
+      googleSavedAccountsList.innerHTML = accounts.map((acc) => `
+        <button type="button" class="google-acc-btn" data-pick-email="${escapeHtml(acc.email)}" data-pick-name="${escapeHtml(acc.name)}" data-pick-avatar="${escapeHtml(acc.avatar || '🔵')}">
+          <span class="google-acc-left">
+            <span class="google-avatar">${escapeHtml(acc.avatar || '🔵')}</span>
+            <span>
+              <strong>${escapeHtml(acc.name)}</strong>
+              <div class="mono-meta">${escapeHtml(acc.email)}</div>
+            </span>
+          </span>
+          <span class="google-acc-go">Confirm →</span>
+        </button>
+      `).join('');
+
+      googleSavedAccountsList.querySelectorAll('[data-pick-email]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          completeSignIn({
+            name: btn.dataset.pickName || 'Creator',
+            email: btn.dataset.pickEmail || 'student@gmail.com',
+            provider: 'google',
+            avatar: btn.dataset.pickAvatar || '🔵',
+          });
+        });
+      });
+    }
+
+    function openGoogleAccountModal() {
+      renderSavedAccountsList();
+      showPickerError('');
+      const typedEmail = String(emailInput?.value || '').trim().toLowerCase();
+      if (googleCustomEmail && typedEmail && typedEmail.includes('@')) {
+        googleCustomEmail.value = typedEmail;
       }
-      if (gisSupabaseUrlInput) gisSupabaseUrlInput.value = cfg.supabaseUrl || '';
-      if (gisSupabaseKeyInput) gisSupabaseKeyInput.value = cfg.supabaseAnonKey || '';
-      if (gisClientIdInput) gisClientIdInput.value = cfg.googleClientId || '';
-      if (gisFirebaseKeyInput) gisFirebaseKeyInput.value = cfg.firebaseApiKey || '';
-      if (gisFirebaseDomainInput) gisFirebaseDomainInput.value = cfg.firebaseAuthDomain || '';
-      showGisError('');
       googleModal?.classList.remove('hidden');
+      if (!googleSavedAccountsList?.children?.length) {
+        googleCustomEmail?.focus();
+      }
     }
 
     function renderHomeDemo(rawText) {
@@ -541,9 +604,17 @@
       btn.addEventListener('click', () => setAuthMode(btn.dataset.authTab));
     });
 
-    ytSignInBtn?.addEventListener('click', () => {
-      emailInput?.focus();
-    });
+    async function handleQuickOrOAuthGoogleSignIn() {
+      if (global.MindfluxAudio) global.MindfluxAudio.playClick();
+      const cfg = global.MindfluxCloud ? global.MindfluxCloud.getCloudConfig() : {};
+      if ((cfg.supabaseUrl && cfg.supabaseAnonKey) || cfg.googleClientId || (cfg.firebaseApiKey && cfg.firebaseAuthDomain)) {
+        await launchRealGoogleOAuth(cfg);
+      } else {
+        openGoogleAccountModal();
+      }
+    }
+
+    ytSignInBtn?.addEventListener('click', handleQuickOrOAuthGoogleSignIn);
 
     togglePassBtn?.addEventListener('click', () => {
       if (!passInput) return;
@@ -711,55 +782,17 @@
       }
     });
 
-    googleBtn?.addEventListener('click', async () => {
-      if (global.MindfluxAudio) global.MindfluxAudio.playClick();
-      const cfg = global.MindfluxCloud ? global.MindfluxCloud.getCloudConfig() : {};
-      if ((cfg.supabaseUrl && cfg.supabaseAnonKey) || cfg.googleClientId || (cfg.firebaseApiKey && cfg.firebaseAuthDomain)) {
-        await launchRealGoogleOAuth(cfg);
-      } else {
-        openGoogleConfigModal();
-      }
-    });
+    googleBtn?.addEventListener('click', handleQuickOrOAuthGoogleSignIn);
 
-    gisCopyOriginBtn?.addEventListener('click', () => {
-      const originTxt = gisOriginCode?.textContent || global.location?.origin || 'https://lakshyan912.github.io';
-      if (global.MindfluxAppBridge?.copyText) {
-        global.MindfluxAppBridge.copyText(originTxt, `📋 Copied origin: ${originTxt}`);
-      } else if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(originTxt).catch(() => {});
-      }
-    });
-
-    gisRealConfigForm?.addEventListener('submit', async (e) => {
+    googleCustomForm?.addEventListener('submit', (e) => {
       e.preventDefault();
-      const sUrl = String(gisSupabaseUrlInput?.value || '').trim();
-      const sKey = String(gisSupabaseKeyInput?.value || '').trim();
-      const cid = String(gisClientIdInput?.value || '').trim();
-      const fKey = String(gisFirebaseKeyInput?.value || '').trim();
-      const fDom = String(gisFirebaseDomainInput?.value || '').trim();
-      const hasSupa = Boolean(sUrl && sKey);
-      const hasFb = Boolean(fKey && fDom);
-      if (!hasSupa && !cid && !hasFb) {
-        showGisError('Enter Supabase URL + Anon Key, Firebase API Key + Auth Domain, OR a Google OAuth Client ID.');
+      const gEmail = String(googleCustomEmail?.value || '').trim().toLowerCase();
+      const gName = String(googleCustomName?.value || '').trim() || (gEmail.split('@')[0] || 'Creator');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gEmail)) {
+        showPickerError('Please enter a valid email address (for example name@gmail.com).');
         return;
       }
-      if (global.MindfluxCloud) {
-        const updated = global.MindfluxCloud.saveCloudConfig({
-          supabaseUrl: sUrl,
-          supabaseAnonKey: sKey,
-          googleClientId: cid,
-          firebaseApiKey: fKey,
-          firebaseAuthDomain: fDom,
-        });
-        renderOfficialGoogleButtonIfReady();
-        await launchRealGoogleOAuth(updated);
-      }
-    });
-
-    googleSwitchSignupBtn?.addEventListener('click', () => {
-      googleModal?.classList.add('hidden');
-      setAuthMode('signup');
-      nameInput?.focus();
+      completeSignIn({ name: gName, email: gEmail, provider: 'google', avatar: '🔵' });
     });
 
     googleModalClose?.addEventListener('click', () => googleModal?.classList.add('hidden'));

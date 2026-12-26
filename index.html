@@ -47,10 +47,10 @@
       </div>
       <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
         <a href="#homeFeaturesGrid" class="btn btn-cream btn-sm" style="text-decoration:none;">✨ Features</a>
-        <a id="homeYtSignInBtn" href="#homeAuthCard" class="btn-yt-signin" title="Sign in like YouTube with your Google account">
+        <button id="homeYtSignInBtn" class="btn-yt-signin" type="button" title="Choose your email to sign in">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M6.5 19a6.5 6.5 0 0 1 11 0"/></svg>
           <span>Sign in</span>
-        </a>
+        </button>
         <button id="homeReturnWorkBtn" class="btn btn-lime btn-sm hidden" type="button">🚀 Open Dashboard →</button>
       </div>
     </header>
@@ -1218,69 +1218,34 @@
     </div>
   </div>
 
-  <!-- REAL GOOGLE OAUTH CONNECTION & SIGN-IN MODAL -->
+  <!-- GOOGLE / EMAIL ACCOUNT CONFIRMATION PICKER MODAL -->
   <div id="googleAccountModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="googleModalTitle">
-    <div class="modal-sheet card-brutal" style="max-width:520px;">
+    <div class="modal-sheet card-brutal" style="max-width:450px;">
       <div class="modal-header" style="background:#EAF3FF;">
         <div>
-          <span class="step-stamp">REAL GOOGLE OAUTH</span>
-          <h2 id="googleModalTitle">🔵 Connect Real Google Sign-In</h2>
+          <span class="step-stamp">CHOOSE AN ACCOUNT</span>
+          <h2 id="googleModalTitle">🔵 Confirm Email to Sign In</h2>
         </div>
         <button id="closeGoogleModalBtn" class="btn btn-cream btn-sm" type="button">✕ CLOSE</button>
       </div>
       <div class="modal-body">
-        <p class="settings-hint" style="margin:0;">
-          To launch the real Google Account chooser popup safely from your static site without shipping credentials in public code, connect either a <strong>Google OAuth Web Client ID</strong> or your <strong>Firebase Auth</strong> config once:
-        </p>
-        <div class="gis-steps-box">
-          <div>1. In Google Cloud Console → <em>Credentials → Create OAuth Client ID (Web application)</em>, add this origin to <strong>Authorized JavaScript origins</strong>:</div>
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <code id="gisOriginCode" class="gis-origin-pill">https://lakshyan912.github.io</code>
-            <button id="gisCopyOriginBtn" class="mini-btn" type="button">📋 Copy Origin</button>
-            <a class="mini-btn" href="https://supabase.com/dashboard" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">🔗 Supabase Dashboard</a>
-            <a class="mini-btn" href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">🔗 Firebase Console</a>
-            <a class="mini-btn" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">🔗 Google Cloud</a>
-          </div>
-          <div>2. Connect <strong>Supabase</strong> (URL + Anon Key), <strong>Firebase</strong> (API Key + Auth Domain), or your <strong>Google Client ID</strong>:</div>
-        </div>
-        <form id="googleRealConfigForm" class="eco-form-card">
-          <div class="eco-form-grid">
-            <div>
-              <label class="mono-meta" for="gisSupabaseUrlInput">Supabase Project URL</label>
-              <input id="gisSupabaseUrlInput" class="ask-prompt-input" type="url" placeholder="https://xyz.supabase.co" />
-            </div>
-            <div>
-              <label class="mono-meta" for="gisSupabaseKeyInput">Supabase Anon Key</label>
-              <input id="gisSupabaseKeyInput" class="ask-prompt-input" type="text" placeholder="eyJhbGci..." />
-            </div>
-          </div>
-          <label class="mono-meta" for="gisClientIdInput">Or Google OAuth Client ID</label>
-          <input id="gisClientIdInput" class="ask-prompt-input" type="text" placeholder="1234567890-xyz.apps.googleusercontent.com" />
-          <div class="eco-form-grid">
-            <div>
-              <label class="mono-meta" for="gisFirebaseKeyInput">Or Firebase API Key</label>
-              <input id="gisFirebaseKeyInput" class="ask-prompt-input" type="text" placeholder="AIza..." />
-            </div>
-            <div>
-              <label class="mono-meta" for="gisFirebaseDomainInput">Firebase Auth Domain</label>
-              <input id="gisFirebaseDomainInput" class="ask-prompt-input" type="text" placeholder="app.firebaseapp.com" />
-            </div>
-          </div>
-          <div id="gisSetupErrorBox" class="auth-error hidden" role="alert"></div>
-          <button id="gisSaveAndLaunchBtn" type="submit" class="btn btn-google">
+        <p class="settings-hint" style="margin:0;">Select the email you want to log in with, or enter your Gmail below to open your MindFlux Dashboard:</p>
+        <div id="googleSavedAccountsList" class="google-presets-list"></div>
+        <form id="googleCustomForm" class="eco-form-card">
+          <label class="mono-meta" for="googleCustomEmail">Confirm or Enter Another Email</label>
+          <input id="googleCustomName" class="ask-prompt-input" type="text" placeholder="Full Name (optional)" />
+          <input id="googleCustomEmail" class="ask-prompt-input" type="email" placeholder="yourname@gmail.com" required />
+          <div id="googlePickerErrorBox" class="auth-error hidden" role="alert"></div>
+          <button type="submit" class="btn btn-google">
             <svg class="google-svg-logo" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
               <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
               <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
               <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
               <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
             </svg>
-            <span>Save &amp; Sign In with Google</span>
+            <span>Continue with This Email →</span>
           </button>
         </form>
-        <div class="eco-form-foot">
-          <span class="mono-meta">Prefer creating a quick account without Google Cloud?</span>
-          <button id="googleSwitchSignupBtn" type="button" class="btn btn-lime btn-xs">✨ Sign Up with Email</button>
-        </div>
       </div>
     </div>
   </div>
