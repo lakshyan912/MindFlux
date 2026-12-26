@@ -1,11 +1,9 @@
 /**
- * MINDFLUX HOME PAGE & REAL AUTHENTICATION MODULE
- * - Interactive landing experience with live preview toy & feature showcase
- * - Supports REAL Google Sign-In & Sign-Up via:
- *     1) Google Identity Services (GIS OAuth2 Popup -> Google userinfo)
- *     2) Firebase Authentication (GoogleAuthProvider + Email/Password + Reset)
- *     3) Local SHA-256 Email Sign Up & Sign In fallback when no cloud auth is connected
- * - Smooth transition between Home Page (`#homePageView`) and Work Page (`#workPageView`)
+ * MINDFLUX LOGIN PAGE, SUPABASE / FIREBASE / GOOGLE AUTH & PROTECTED DASHBOARD GUARD
+ * - Supports Supabase Auth (`signInWithOAuth({ provider: 'google' })`, Email/Password, Sign Up)
+ * - Supports Firebase Auth (`signInWithPopup(GoogleAuthProvider)`, Email/Password, Sign Up)
+ * - Supports direct Google Identity Services (GIS OAuth2 + official `renderButton` JWT flow)
+ * - Protects `#workPageView` (`#/dashboard`): unauthenticated visits redirect back to `#/login`
  */
 (function (global) {
   'use strict';
@@ -15,6 +13,8 @@
 
   let firebaseLoaderPromise = null;
   let firebaseAuthInstance = null;
+  let supabaseLoaderPromise = null;
+  let supabaseClientInstance = null;
 
   function escapeHtml(s) {
     return String(s || '')
@@ -103,6 +103,20 @@
     });
   }
 
+  async function ensureSupabaseClient(cfg) {
+    if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) return null;
+    if (supabaseClientInstance) return supabaseClientInstance;
+    if (!supabaseLoaderPromise) {
+      supabaseLoaderPromise = (async () => {
+        await loadExternalScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js');
+        if (!global.supabase?.createClient) throw new Error('Supabase SDK unavailable');
+        supabaseClientInstance = global.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+        return supabaseClientInstance;
+      })();
+    }
+    return supabaseLoaderPromise;
+  }
+
   async function ensureFirebaseAuth(cfg) {
     if (!cfg.firebaseApiKey || !cfg.firebaseAuthDomain) return null;
     if (firebaseAuthInstance) return firebaseAuthInstance;
@@ -128,6 +142,7 @@
   function initHomeAndAuth(onSessionChange) {
     const homeView = document.getElementById('homePageView');
     const workView = document.getElementById('workPageView');
+    const fluxBotRoot = document.getElementById('fluxAgentRoot');
     const authCardHeading = document.getElementById('authCardHeading');
     const authTabs = document.querySelectorAll('[data-auth-tab]');
     const authForm = document.getElementById('homeAuthForm');
@@ -143,6 +158,7 @@
     const googleBtn = document.getElementById('googleSignInBtn');
     const googleBtnText = document.getElementById('googleBtnText');
     const gisOfficialMount = document.getElementById('gisOfficialMount');
+    const ytSignInBtn = document.getElementById('homeYtSignInBtn');
     const guestBtn = document.getElementById('guestExploreBtn');
     const forgotBtn = document.getElementById('authForgotBtn');
     const returnWorkBtn = document.getElementById('homeReturnWorkBtn');
@@ -153,13 +169,15 @@
     const gisOriginCode = document.getElementById('gisOriginCode');
     const gisCopyOriginBtn = document.getElementById('gisCopyOriginBtn');
     const gisRealConfigForm = document.getElementById('googleRealConfigForm');
+    const gisSupabaseUrlInput = document.getElementById('gisSupabaseUrlInput');
+    const gisSupabaseKeyInput = document.getElementById('gisSupabaseKeyInput');
     const gisClientIdInput = document.getElementById('gisClientIdInput');
     const gisFirebaseKeyInput = document.getElementById('gisFirebaseKeyInput');
     const gisFirebaseDomainInput = document.getElementById('gisFirebaseDomainInput');
     const gisSetupErrorBox = document.getElementById('gisSetupErrorBox');
     const googleSwitchSignupBtn = document.getElementById('googleSwitchSignupBtn');
 
-    // Topbar nav elements in Work Page
+    // Topbar nav elements in Protected Dashboard
     const topUserLabel = document.getElementById('topUserBadge');
     const goHomeBtn = document.getElementById('goHomeBtn');
     const signOutBtn = document.getElementById('signOutBtn');
@@ -201,23 +219,52 @@
       gisSetupErrorBox.classList.remove('hidden');
     }
 
-    function setAuthMode(mode) {
-      authMode = mode === 'signup' ? 'signup' : 'signin';
-      const isSignup = authMode === 'signup';
-      authTabs.forEach((b) => b.classList.toggle('active', b.dataset.authTab === authMode));
-      if (authCardHeading) {
-        authCardHeading.textContent = isSignup ? 'Create Your MindFlux Account' : 'Sign In to Start Building';
+    function applyPageVisibility(showHomeExplicitly = false) {
+      const signedIn = Boolean(session);
+      const showHome = !signedIn || showHomeExplicitly;
+
+      if (homeView) homeView.classList.toggle('hidden', !showHome);
+      if (workView) workView.classList.toggle('hidden', showHome);
+      if (fluxBotRoot) fluxBotRoot.classList.toggle('hidden', showHome);
+      if (returnWorkBtn) returnWorkBtn.classList.toggle('hidden', !signedIn);
+      if (ytSignInBtn) ytSignInBtn.classList.toggle('hidden', signedIn);
+
+      if (global.location?.hash !== undefined && !params.get('room')) {
+        const targetHash = showHome ? '#/login' : '#/dashboard';
+        if (global.location.hash !== targetHash && global.history?.replaceState) {
+          try {
+            global.history.replaceState(null, '', `${global.location.pathname || ''}${global.location.search || ''}${targetHash}`);
+          } catch (_) {
+            global.location.hash = targetHash;
+          }
+        }
       }
-      if (googleBtnText) {
-        googleBtnText.textContent = isSignup ? 'Sign up with Google' : 'Sign in with Google';
+
+      if (topUserLabel) {
+        if (signedIn && session.picture) {
+          topUserLabel.innerHTML = `<img class="top-user-avatar" src="${escapeHtml(session.picture)}" alt="" /> ${escapeHtml(session.name)}`;
+        } else {
+          topUserLabel.textContent = signedIn ? `${session.avatar || '🌟'} ${session.name}` : '👤 Guest';
+        }
       }
-      if (nameRow) nameRow.classList.toggle('hidden', !isSignup);
-      if (confirmRow) confirmRow.classList.toggle('hidden', !isSignup);
-      if (submitBtn) {
-        submitBtn.textContent = isSignup ? '✨ CREATE ACCOUNT & LAUNCH' : '🚀 SIGN IN TO WORKSPACE';
-      }
-      renderOfficialGoogleButtonIfReady();
+      if (typeof onSessionChange === 'function') onSessionChange(session, !showHome);
+    }
+
+    function completeSignIn(user) {
+      session = {
+        name: String(user.name || 'Creator').trim(),
+        email: String(user.email || '').trim().toLowerCase(),
+        provider: user.provider || 'email',
+        avatar: user.avatar || '🚀',
+        picture: user.picture || '',
+        signedInAt: Date.now(),
+      };
+      saveSession(session);
       showAuthError('');
+      showGisError('');
+      if (googleModal) googleModal.classList.add('hidden');
+      if (global.MindfluxAudio) global.MindfluxAudio.playVictory();
+      applyPageVisibility(false);
     }
 
     function handleGisCredential(response) {
@@ -238,7 +285,8 @@
     let gisRetryCount = 0;
     function renderOfficialGoogleButtonIfReady() {
       const cfg = global.MindfluxCloud ? global.MindfluxCloud.getCloudConfig() : {};
-      if (!gisOfficialMount || !cfg.googleClientId || (cfg.firebaseApiKey && cfg.firebaseAuthDomain)) {
+      const hasSupabaseOrFirebase = (cfg.supabaseUrl && cfg.supabaseAnonKey) || (cfg.firebaseApiKey && cfg.firebaseAuthDomain);
+      if (!gisOfficialMount || !cfg.googleClientId || hasSupabaseOrFirebase) {
         if (gisOfficialMount) gisOfficialMount.classList.add('hidden');
         if (googleBtn) googleBtn.classList.remove('hidden');
         return;
@@ -270,44 +318,52 @@
       } catch (_) {}
     }
 
-    function applyPageVisibility(showHomeExplicitly = false) {
-      const signedIn = Boolean(session);
-      const showHome = !signedIn || showHomeExplicitly;
-
-      if (homeView) homeView.classList.toggle('hidden', !showHome);
-      if (workView) workView.classList.toggle('hidden', showHome);
-      if (returnWorkBtn) returnWorkBtn.classList.toggle('hidden', !signedIn);
-      if (topUserLabel) {
-        if (signedIn && session.picture) {
-          topUserLabel.innerHTML = `<img class="top-user-avatar" src="${escapeHtml(session.picture)}" alt="" /> ${escapeHtml(session.name)}`;
-        } else {
-          topUserLabel.textContent = signedIn ? `${session.avatar || '🌟'} ${session.name}` : '👤 Guest';
-        }
+    function setAuthMode(mode) {
+      authMode = mode === 'signup' ? 'signup' : 'signin';
+      const isSignup = authMode === 'signup';
+      authTabs.forEach((b) => b.classList.toggle('active', b.dataset.authTab === authMode));
+      if (authCardHeading) {
+        authCardHeading.textContent = isSignup ? 'Create Your MindFlux Account' : 'Sign In to Start Building';
       }
-      if (typeof onSessionChange === 'function') onSessionChange(session, !showHome);
-    }
-
-    function completeSignIn(user) {
-      session = {
-        name: String(user.name || 'Creator').trim(),
-        email: String(user.email || '').trim().toLowerCase(),
-        provider: user.provider || 'email',
-        avatar: user.avatar || '🚀',
-        picture: user.picture || '',
-        signedInAt: Date.now(),
-      };
-      saveSession(session);
+      if (googleBtnText) {
+        googleBtnText.textContent = isSignup ? 'Sign up with Google' : 'Sign in with Google';
+      }
+      if (nameRow) nameRow.classList.toggle('hidden', !isSignup);
+      if (confirmRow) confirmRow.classList.toggle('hidden', !isSignup);
+      if (submitBtn) {
+        submitBtn.textContent = isSignup ? '✨ CREATE ACCOUNT & DASHBOARD' : '🚀 SIGN IN TO DASHBOARD';
+      }
+      renderOfficialGoogleButtonIfReady();
       showAuthError('');
-      showGisError('');
-      if (googleModal) googleModal.classList.add('hidden');
-      if (global.MindfluxAudio) global.MindfluxAudio.playVictory();
-      applyPageVisibility(false);
     }
 
     async function launchRealGoogleOAuth(cfgOverride) {
       const cfg = cfgOverride || (global.MindfluxCloud ? global.MindfluxCloud.getCloudConfig() : {});
 
-      // 1. Firebase GoogleAuthProvider (real Google popup + persistent Firebase auth)
+      // 1. Supabase Google OAuth (real Google redirect flow back to MindFlux Dashboard)
+      if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
+        try {
+          const client = await ensureSupabaseClient(cfg);
+          const redirectTo = `${global.location.origin}${global.location.pathname}`;
+          const { error } = await client.auth.signInWithOAuth({
+            provider: 'google',
+            options: { redirectTo, queryParams: { prompt: 'select_account' } },
+          });
+          if (error) {
+            showAuthError(error.message);
+            showGisError(error.message);
+            return false;
+          }
+          return true;
+        } catch (err) {
+          const msg = err?.message || 'Supabase Google OAuth could not start.';
+          showAuthError(msg);
+          showGisError(msg);
+          return false;
+        }
+      }
+
+      // 2. Firebase GoogleAuthProvider (real Google popup + persistent Firebase auth)
       if (cfg.firebaseApiKey && cfg.firebaseAuthDomain) {
         try {
           const auth = await ensureFirebaseAuth(cfg);
@@ -331,7 +387,7 @@
         }
       }
 
-      // 2. Google Identity Services OAuth2 Popup (real Google account picker -> /oauth2/v3/userinfo)
+      // 3. Google Identity Services OAuth2 Popup
       if (cfg.googleClientId) {
         if (!global.google?.accounts?.oauth2) {
           const waitMsg = 'Google Sign-In library is still loading — try again in a second or check ad-blocker settings.';
@@ -381,11 +437,60 @@
       return false;
     }
 
+    async function hydrateCloudAuthSessionsOnBoot() {
+      const cfg = global.MindfluxCloud ? global.MindfluxCloud.getCloudConfig() : {};
+      if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
+        try {
+          const client = await ensureSupabaseClient(cfg);
+          const { data } = await client.auth.getSession();
+          const u = data?.session?.user;
+          if (u && u.email) {
+            completeSignIn({
+              name: u.user_metadata?.full_name || u.user_metadata?.name || u.email.split('@')[0],
+              email: u.email,
+              provider: 'supabase',
+              avatar: '🔵',
+              picture: u.user_metadata?.avatar_url || '',
+            });
+          }
+          client.auth.onAuthStateChange((event, supaSession) => {
+            if (event === 'SIGNED_IN' && supaSession?.user?.email) {
+              const su = supaSession.user;
+              completeSignIn({
+                name: su.user_metadata?.full_name || su.user_metadata?.name || su.email.split('@')[0],
+                email: su.email,
+                provider: 'supabase',
+                avatar: '🔵',
+                picture: su.user_metadata?.avatar_url || '',
+              });
+            }
+          });
+        } catch (_) {}
+      } else if (cfg.firebaseApiKey && cfg.firebaseAuthDomain) {
+        try {
+          const auth = await ensureFirebaseAuth(cfg);
+          auth.onAuthStateChanged((fbUser) => {
+            if (fbUser && fbUser.email && !session) {
+              completeSignIn({
+                name: fbUser.displayName || fbUser.email.split('@')[0],
+                email: fbUser.email,
+                provider: 'firebase',
+                avatar: '🔵',
+                picture: fbUser.photoURL || '',
+              });
+            }
+          });
+        } catch (_) {}
+      }
+    }
+
     function openGoogleConfigModal() {
       const cfg = global.MindfluxCloud ? global.MindfluxCloud.getCloudConfig() : {};
       if (gisOriginCode) {
         gisOriginCode.textContent = global.location?.origin || 'https://lakshyan912.github.io';
       }
+      if (gisSupabaseUrlInput) gisSupabaseUrlInput.value = cfg.supabaseUrl || '';
+      if (gisSupabaseKeyInput) gisSupabaseKeyInput.value = cfg.supabaseAnonKey || '';
       if (gisClientIdInput) gisClientIdInput.value = cfg.googleClientId || '';
       if (gisFirebaseKeyInput) gisFirebaseKeyInput.value = cfg.firebaseApiKey || '';
       if (gisFirebaseDomainInput) gisFirebaseDomainInput.value = cfg.firebaseAuthDomain || '';
@@ -436,6 +541,10 @@
       btn.addEventListener('click', () => setAuthMode(btn.dataset.authTab));
     });
 
+    ytSignInBtn?.addEventListener('click', () => {
+      emailInput?.focus();
+    });
+
     togglePassBtn?.addEventListener('click', () => {
       if (!passInput) return;
       const isPw = passInput.type === 'password';
@@ -471,7 +580,47 @@
 
       const cfg = global.MindfluxCloud ? global.MindfluxCloud.getCloudConfig() : {};
 
-      // Real Firebase Email/Password Auth if configured
+      // 1. Real Supabase Email/Password Auth if configured
+      if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
+        try {
+          const client = await ensureSupabaseClient(cfg);
+          if (authMode === 'signup') {
+            const { data, error } = await client.auth.signUp({
+              email,
+              password,
+              options: { data: { full_name: fullName } },
+            });
+            if (error) {
+              showAuthError(error.message);
+              return;
+            }
+            if (!data.session) {
+              showAuthError(`Check ${email} to confirm your signup, then click Sign In!`);
+              return;
+            }
+            completeSignIn({ name: fullName, email, provider: 'supabase-email', avatar: '🌟' });
+          } else {
+            const { data, error } = await client.auth.signInWithPassword({ email, password });
+            if (error) {
+              showAuthError(error.message);
+              return;
+            }
+            const u = data.user;
+            completeSignIn({
+              name: u?.user_metadata?.full_name || email.split('@')[0],
+              email: u?.email || email,
+              provider: 'supabase-email',
+              avatar: '🚀',
+            });
+          }
+          return;
+        } catch (err) {
+          showAuthError(err?.message || 'Supabase authentication failed.');
+          return;
+        }
+      }
+
+      // 2. Real Firebase Email/Password Auth if configured
       if (cfg.firebaseApiKey && cfg.firebaseAuthDomain) {
         try {
           const auth = await ensureFirebaseAuth(cfg);
@@ -496,7 +645,7 @@
         }
       }
 
-      // Local SHA-256 account fallback
+      // 3. Local SHA-256 account fallback
       const users = loadUsers();
       const pwHash = await hashSecret(password);
 
@@ -529,6 +678,17 @@
         return;
       }
       const cfg = global.MindfluxCloud ? global.MindfluxCloud.getCloudConfig() : {};
+      if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
+        try {
+          const client = await ensureSupabaseClient(cfg);
+          const { error } = await client.auth.resetPasswordForEmail(email);
+          showAuthError(error ? error.message : `Password reset link sent to ${email}!`);
+          return;
+        } catch (err) {
+          showAuthError(err?.message || 'Could not send reset email.');
+          return;
+        }
+      }
       if (cfg.firebaseApiKey && cfg.firebaseAuthDomain) {
         try {
           const auth = await ensureFirebaseAuth(cfg);
@@ -554,7 +714,7 @@
     googleBtn?.addEventListener('click', async () => {
       if (global.MindfluxAudio) global.MindfluxAudio.playClick();
       const cfg = global.MindfluxCloud ? global.MindfluxCloud.getCloudConfig() : {};
-      if (cfg.googleClientId || (cfg.firebaseApiKey && cfg.firebaseAuthDomain)) {
+      if ((cfg.supabaseUrl && cfg.supabaseAnonKey) || cfg.googleClientId || (cfg.firebaseApiKey && cfg.firebaseAuthDomain)) {
         await launchRealGoogleOAuth(cfg);
       } else {
         openGoogleConfigModal();
@@ -572,15 +732,21 @@
 
     gisRealConfigForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const sUrl = String(gisSupabaseUrlInput?.value || '').trim();
+      const sKey = String(gisSupabaseKeyInput?.value || '').trim();
       const cid = String(gisClientIdInput?.value || '').trim();
       const fKey = String(gisFirebaseKeyInput?.value || '').trim();
       const fDom = String(gisFirebaseDomainInput?.value || '').trim();
-      if (!cid && (!fKey || !fDom)) {
-        showGisError('Enter either a Google OAuth Client ID OR both Firebase API Key + Auth Domain.');
+      const hasSupa = Boolean(sUrl && sKey);
+      const hasFb = Boolean(fKey && fDom);
+      if (!hasSupa && !cid && !hasFb) {
+        showGisError('Enter Supabase URL + Anon Key, Firebase API Key + Auth Domain, OR a Google OAuth Client ID.');
         return;
       }
       if (global.MindfluxCloud) {
         const updated = global.MindfluxCloud.saveCloudConfig({
+          supabaseUrl: sUrl,
+          supabaseAnonKey: sKey,
           googleClientId: cid,
           firebaseApiKey: fKey,
           firebaseAuthDomain: fDom,
@@ -617,6 +783,9 @@
 
     signOutBtn?.addEventListener('click', () => {
       if (global.MindfluxAudio) global.MindfluxAudio.playClick();
+      if (supabaseClientInstance) {
+        supabaseClientInstance.auth.signOut().catch(() => {});
+      }
       if (firebaseAuthInstance) {
         firebaseAuthInstance.signOut().catch(() => {});
       }
@@ -629,9 +798,28 @@
       applyPageVisibility(true);
     });
 
+    // Protected Dashboard Route Guard
+    global.addEventListener('hashchange', () => {
+      const h = global.location?.hash || '';
+      if ((h === '#/dashboard' || h === '#dashboard') && !session) {
+        showAuthError('🔒 Sign in required to open your protected MindFlux Dashboard.');
+        applyPageVisibility(true);
+      } else if (h === '#/login' && session) {
+        applyPageVisibility(true);
+      } else if (h === '#/dashboard' && session) {
+        applyPageVisibility(false);
+      }
+    });
+
     setAuthMode('signin');
     renderHomeDemo('Finish science volcano model at 4pm and write essay outline tomorrow');
+
+    if ((global.location?.hash === '#/dashboard' || global.location?.hash === '#dashboard') && !session) {
+      showAuthError('🔒 Sign in required to open your protected MindFlux Dashboard.');
+    }
+
     applyPageVisibility(false);
+    hydrateCloudAuthSessionsOnBoot();
 
     return {
       getSession: () => session,

@@ -3883,6 +3883,8 @@
     const closeBtn = document.getElementById('closeCloudSetupBtn');
     const form = document.getElementById('cloudSetupForm');
     const memberIn = document.getElementById('cloudMemberInput');
+    const supaUrlIn = document.getElementById('cloudSupabaseUrlInput');
+    const supaKeyIn = document.getElementById('cloudSupabaseKeyInput');
     const googleCidIn = document.getElementById('cloudGoogleClientIdInput');
     const fbKeyIn = document.getElementById('cloudFirebaseKeyInput');
     const fbDomIn = document.getElementById('cloudFirebaseDomainInput');
@@ -3894,6 +3896,8 @@
     openBtn.addEventListener('click', () => {
       const cfg = window.MindfluxCloud.getCloudConfig();
       if (memberIn) memberIn.value = cfg.memberName || 'Explorer';
+      if (supaUrlIn) supaUrlIn.value = cfg.supabaseUrl || '';
+      if (supaKeyIn) supaKeyIn.value = cfg.supabaseAnonKey || '';
       if (googleCidIn) googleCidIn.value = cfg.googleClientId || '';
       if (fbKeyIn) fbKeyIn.value = cfg.firebaseApiKey || '';
       if (fbDomIn) fbDomIn.value = cfg.firebaseAuthDomain || '';
@@ -3909,6 +3913,8 @@
       e.preventDefault();
       window.MindfluxCloud.saveCloudConfig({
         memberName: memberIn?.value,
+        supabaseUrl: supaUrlIn?.value,
+        supabaseAnonKey: supaKeyIn?.value,
         googleClientId: googleCidIn?.value,
         firebaseApiKey: fbKeyIn?.value,
         firebaseAuthDomain: fbDomIn?.value,

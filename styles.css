@@ -3202,6 +3202,33 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
   font-weight: 700;
 }
 
+.btn-yt-signin {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  background: #ffffff;
+  color: #065fd4;
+  border: 2px solid #065fd4;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 2.5px 2.5px 0 #111111;
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+
+.btn-yt-signin:hover {
+  background: #def1ff;
+  transform: translate(-1px, -1px);
+}
+
+.google-svg-logo {
+  flex-shrink: 0;
+  display: block;
+}
+
 .auth-form {
   display: flex;
   flex-direction: column;

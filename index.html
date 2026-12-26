@@ -45,10 +45,13 @@
         </div>
         <span class="badge-brutal badge-lime">CAPTURE → ORGANISE → COLLABORATE → EXECUTE → ACHIEVE</span>
       </div>
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <a href="#homeFeaturesGrid" class="btn btn-cream btn-sm" style="text-decoration:none;">✨ WHAT YOU CAN DO</a>
-        <a href="#homeAuthCard" class="btn btn-pastel-ice btn-sm" style="text-decoration:none;">🔐 SIGN IN</a>
-        <button id="homeReturnWorkBtn" class="btn btn-lime btn-sm hidden" type="button">🚀 GO TO MY WORKSPACE →</button>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <a href="#homeFeaturesGrid" class="btn btn-cream btn-sm" style="text-decoration:none;">✨ Features</a>
+        <a id="homeYtSignInBtn" href="#homeAuthCard" class="btn-yt-signin" title="Sign in like YouTube with your Google account">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M6.5 19a6.5 6.5 0 0 1 11 0"/></svg>
+          <span>Sign in</span>
+        </a>
+        <button id="homeReturnWorkBtn" class="btn btn-lime btn-sm hidden" type="button">🚀 Open Dashboard →</button>
       </div>
     </header>
 
@@ -94,7 +97,12 @@
 
         <div id="gisOfficialMount" class="hidden" style="display:flex; justify-content:center;"></div>
         <button id="googleSignInBtn" class="btn btn-google" type="button">
-          <span class="google-g-mark" aria-hidden="true">G</span>
+          <svg class="google-svg-logo" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
           <span id="googleBtnText">Sign in with Google</span>
         </button>
 
@@ -1188,7 +1196,11 @@
         <form id="cloudSetupForm" class="eco-form-card">
           <label class="mono-meta" for="cloudMemberInput">Display Name</label>
           <input id="cloudMemberInput" class="ask-prompt-input" type="text" placeholder="Explorer" />
-          <label class="mono-meta" for="cloudGoogleClientIdInput">Google OAuth Client ID (for real Sign in with Google)</label>
+          <label class="mono-meta" for="cloudSupabaseUrlInput">Supabase Project URL (optional, for Supabase Auth)</label>
+          <input id="cloudSupabaseUrlInput" class="ask-prompt-input" type="url" placeholder="https://xyzcompany.supabase.co" />
+          <label class="mono-meta" for="cloudSupabaseKeyInput">Supabase Public Anon Key (optional)</label>
+          <input id="cloudSupabaseKeyInput" class="ask-prompt-input" type="text" placeholder="eyJhbGci..." />
+          <label class="mono-meta" for="cloudGoogleClientIdInput">Google OAuth Client ID (for direct Sign in with Google)</label>
           <input id="cloudGoogleClientIdInput" class="ask-prompt-input" type="text" placeholder="1234567890-abc.apps.googleusercontent.com" />
           <label class="mono-meta" for="cloudFirebaseKeyInput">Firebase Web API Key (optional, for Firebase Auth)</label>
           <input id="cloudFirebaseKeyInput" class="ask-prompt-input" type="text" placeholder="AIza..." />
@@ -1225,13 +1237,24 @@
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <code id="gisOriginCode" class="gis-origin-pill">https://lakshyan912.github.io</code>
             <button id="gisCopyOriginBtn" class="mini-btn" type="button">📋 Copy Origin</button>
-            <a class="mini-btn" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">🔗 Google Cloud Console</a>
+            <a class="mini-btn" href="https://supabase.com/dashboard" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">🔗 Supabase Dashboard</a>
             <a class="mini-btn" href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">🔗 Firebase Console</a>
+            <a class="mini-btn" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">🔗 Google Cloud</a>
           </div>
-          <div>2. Paste your public <code>*.apps.googleusercontent.com</code> Client ID below (or Firebase API Key + Auth Domain) and click <strong>Launch Real Google Sign-In</strong>:</div>
+          <div>2. Connect <strong>Supabase</strong> (URL + Anon Key), <strong>Firebase</strong> (API Key + Auth Domain), or your <strong>Google Client ID</strong>:</div>
         </div>
         <form id="googleRealConfigForm" class="eco-form-card">
-          <label class="mono-meta" for="gisClientIdInput">Google OAuth Client ID</label>
+          <div class="eco-form-grid">
+            <div>
+              <label class="mono-meta" for="gisSupabaseUrlInput">Supabase Project URL</label>
+              <input id="gisSupabaseUrlInput" class="ask-prompt-input" type="url" placeholder="https://xyz.supabase.co" />
+            </div>
+            <div>
+              <label class="mono-meta" for="gisSupabaseKeyInput">Supabase Anon Key</label>
+              <input id="gisSupabaseKeyInput" class="ask-prompt-input" type="text" placeholder="eyJhbGci..." />
+            </div>
+          </div>
+          <label class="mono-meta" for="gisClientIdInput">Or Google OAuth Client ID</label>
           <input id="gisClientIdInput" class="ask-prompt-input" type="text" placeholder="1234567890-xyz.apps.googleusercontent.com" />
           <div class="eco-form-grid">
             <div>
@@ -1245,8 +1268,13 @@
           </div>
           <div id="gisSetupErrorBox" class="auth-error hidden" role="alert"></div>
           <button id="gisSaveAndLaunchBtn" type="submit" class="btn btn-google">
-            <span class="google-g-mark" aria-hidden="true">G</span>
-            <span>Save &amp; Sign In with Real Google Account</span>
+            <svg class="google-svg-logo" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+              <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+              <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+              <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+              <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+            </svg>
+            <span>Save &amp; Sign In with Google</span>
           </button>
         </form>
         <div class="eco-form-foot">

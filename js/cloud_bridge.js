@@ -131,6 +131,8 @@
     try {
       const parsed = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}');
       return {
+        supabaseUrl: String(parsed.supabaseUrl || pub.supabaseUrl || '').trim().replace(/\/+$/, ''),
+        supabaseAnonKey: String(parsed.supabaseAnonKey || pub.supabaseAnonKey || '').trim(),
         firebaseDbUrl: String(parsed.firebaseDbUrl || pub.firebaseDbUrl || '').trim().replace(/\/+$/, ''),
         firebaseApiKey: String(parsed.firebaseApiKey || pub.firebaseApiKey || '').trim(),
         firebaseAuthDomain: String(parsed.firebaseAuthDomain || pub.firebaseAuthDomain || '').trim(),
@@ -141,6 +143,8 @@
       };
     } catch (_) {
       return {
+        supabaseUrl: String(pub.supabaseUrl || '').trim().replace(/\/+$/, ''),
+        supabaseAnonKey: String(pub.supabaseAnonKey || '').trim(),
         firebaseDbUrl: String(pub.firebaseDbUrl || '').trim(),
         firebaseApiKey: String(pub.firebaseApiKey || '').trim(),
         firebaseAuthDomain: String(pub.firebaseAuthDomain || '').trim(),
@@ -153,6 +157,8 @@
   }
 
   function saveCloudConfig({
+    supabaseUrl,
+    supabaseAnonKey,
     firebaseDbUrl,
     firebaseApiKey,
     firebaseAuthDomain,
@@ -163,6 +169,8 @@
   }) {
     const prev = getCloudConfig();
     const clean = {
+      supabaseUrl: supabaseUrl !== undefined ? String(supabaseUrl || '').trim().replace(/\/+$/, '') : prev.supabaseUrl,
+      supabaseAnonKey: supabaseAnonKey !== undefined ? String(supabaseAnonKey || '').trim() : prev.supabaseAnonKey,
       firebaseDbUrl: firebaseDbUrl !== undefined ? String(firebaseDbUrl || '').trim().replace(/\/+$/, '') : prev.firebaseDbUrl,
       firebaseApiKey: firebaseApiKey !== undefined ? String(firebaseApiKey || '').trim() : prev.firebaseApiKey,
       firebaseAuthDomain: firebaseAuthDomain !== undefined ? String(firebaseAuthDomain || '').trim() : prev.firebaseAuthDomain,

@@ -1,16 +1,22 @@
 /**
  * Public frontend authentication configuration for MindFlux (safe for static hosting).
- * Paste your Google Cloud Web OAuth Client ID or Firebase Web App config here so every
- * visitor on https://lakshyan912.github.io/ gets 1-click real Google Sign-In.
- * (Client IDs and Firebase Web API keys are public client identifiers — never put private secrets here.)
+ * Supports Supabase Auth (URL + public Anon Key), Firebase Auth, or Google OAuth Client ID.
+ * Public client identifiers/anon keys are designed for frontend apps — never put service-role secrets here.
  */
 (function (global) {
   'use strict';
 
   global.MINDFLUX_PUBLIC_AUTH_CONFIG = {
-    googleClientId: '',
+    // 1. Supabase Authentication (Recommended)
+    supabaseUrl: '',
+    supabaseAnonKey: '',
+
+    // 2. Firebase Authentication (Alternative)
     firebaseApiKey: '',
     firebaseAuthDomain: '',
     firebaseDbUrl: '',
+
+    // 3. Direct Google Identity Services OAuth Web Client ID
+    googleClientId: '',
   };
 })(window);
