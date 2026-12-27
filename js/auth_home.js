@@ -405,9 +405,11 @@
 
       // 2. Firebase GoogleAuthProvider (real Google popup + persistent Firebase auth)
       if (cfg.firebaseApiKey && cfg.firebaseAuthDomain) {
+        let auth = firebaseAuthInstance;
+        let provider = null;
         try {
-          const auth = await ensureFirebaseAuth(cfg);
-          const provider = new global.firebase.auth.GoogleAuthProvider();
+          if (!auth) auth = await ensureFirebaseAuth(cfg);
+          provider = new global.firebase.auth.GoogleAuthProvider();
           provider.setCustomParameters({ prompt: 'select_account' });
           const cred = await auth.signInWithPopup(provider);
           const u = cred.user;
@@ -420,6 +422,16 @@
           });
           return true;
         } catch (err) {
+          if (auth && provider && (err?.code === 'auth/popup-blocked' || err?.code === 'auth/operation-not-supported-in-this-environment')) {
+            try {
+              await auth.signInWithRedirect(provider);
+              return true;
+            } catch (redirectErr) {
+              const rMsg = redirectErr?.message || 'Firebase Google redirect sign-in failed.';
+              showAuthError(rMsg);
+              return false;
+            }
+          }
           const msg = err?.message || 'Firebase Google sign-in cancelled or domain not authorized.';
           showAuthError(msg);
           return false;
@@ -505,6 +517,17 @@
       } else if (cfg.firebaseApiKey && cfg.firebaseAuthDomain) {
         try {
           const auth = await ensureFirebaseAuth(cfg);
+          const redir = await auth.getRedirectResult().catch(() => null);
+          if (redir?.user?.email && !session) {
+            const ru = redir.user;
+            completeSignIn({
+              name: ru.displayName || ru.email.split('@')[0],
+              email: ru.email,
+              provider: 'firebase-google',
+              avatar: '🔵',
+              picture: ru.photoURL || '',
+            });
+          }
           auth.onAuthStateChanged((fbUser) => {
             if (fbUser && fbUser.email && !session) {
               completeSignIn({

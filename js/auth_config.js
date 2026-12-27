@@ -12,8 +12,8 @@
     supabaseAnonKey: '',
 
     // 2. Firebase Authentication (Alternative)
-    firebaseApiKey: '',
-    firebaseAuthDomain: '',
+    firebaseApiKey: 'AIzaSyAoI-sLIh4uSQZPmHd2u84GhkNlc9d58X8',
+    firebaseAuthDomain: 'mindflux-1dbe1.firebaseapp.com',
     firebaseDbUrl: '',
 
     // 3. Direct Google Identity Services OAuth Web Client ID
