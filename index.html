@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=IBM+Plex+Mono:wght@500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261227b" />
+  <link rel="stylesheet" href="styles.css?v=20261227c" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -1218,53 +1218,23 @@
     </div>
   </div>
 
-  <!-- GOOGLE / EMAIL ACCOUNT CONFIRMATION PICKER MODAL -->
-  <div id="googleAccountModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="googleModalTitle">
-    <div class="modal-sheet card-brutal" style="max-width:450px;">
-      <div class="modal-header" style="background:#EAF3FF;">
-        <div>
-          <span class="step-stamp">CHOOSE AN ACCOUNT</span>
-          <h2 id="googleModalTitle">🔵 Confirm Email to Sign In</h2>
-        </div>
-        <button id="closeGoogleModalBtn" class="btn btn-cream btn-sm" type="button">✕ CLOSE</button>
-      </div>
-      <div class="modal-body">
-        <p class="settings-hint" style="margin:0;">Select the email you want to log in with, or enter your Gmail below to open your MindFlux Dashboard:</p>
-        <div id="googleSavedAccountsList" class="google-presets-list"></div>
-        <form id="googleCustomForm" class="eco-form-card">
-          <label class="mono-meta" for="googleCustomEmail">Confirm or Enter Another Email</label>
-          <input id="googleCustomName" class="ask-prompt-input" type="text" placeholder="Full Name (optional)" />
-          <input id="googleCustomEmail" class="ask-prompt-input" type="email" placeholder="yourname@gmail.com" required />
-          <div id="googlePickerErrorBox" class="auth-error hidden" role="alert"></div>
-          <button type="submit" class="btn btn-google">
-            <svg class="google-svg-logo" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
-              <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-              <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-              <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-              <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-            </svg>
-            <span>Continue with This Email →</span>
-          </button>
-        </form>
-      </div>
-    </div>
-  </div>
-
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/autocorrect.js"></script>
   <script src="js/synthesizer.js"></script>
-  <script src="js/auth_config.js?v=20261227b"></script>
-  <script src="js/cloud_bridge.js?v=20261227b"></script>
+  <script src="js/auth_config.js?v=20261227c"></script>
+  <script src="js/cloud_bridge.js?v=20261227c"></script>
   <script src="js/flux_capsule.js"></script>
   <script src="js/flux_vault.js"></script>
   <script src="js/flux_together.js"></script>
   <script src="js/flux_replay.js"></script>
   <script src="js/snap_flux.js"></script>
   <script src="js/flux_calendar.js"></script>
-  <script src="js/auth_home.js?v=20261227b"></script>
-  <script src="js/app.js?v=20261227b"></script>
+  <script src="js/auth_home.js?v=20261227c"></script>
+  <script src="js/app.js?v=20261227c"></script>
   <script src="js/flux_agent.js"></script>
 </body>
 </html>

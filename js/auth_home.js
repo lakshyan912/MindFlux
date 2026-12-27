@@ -10,12 +10,6 @@
 
   const SESSION_KEY = 'mindflux_auth_session_v1';
   const USERS_KEY = 'mindflux_local_users_v1';
-  const SAVED_EMAILS_KEY = 'mindflux_remembered_emails_v1';
-
-  const DEFAULT_QUICK_ACCOUNTS = [
-    { name: 'Lakshyan', email: 'lakshyan@gmail.com', avatar: '🚀' },
-    { name: 'Parnika', email: 'parnika@gmail.com', avatar: '🦄' },
-  ];
 
   let firebaseLoaderPromise = null;
   let firebaseAuthInstance = null;
@@ -93,46 +87,6 @@
     localStorage.setItem(USERS_KEY, JSON.stringify(map));
   }
 
-  function loadRememberedAccounts() {
-    let saved = [];
-    try {
-      const parsed = JSON.parse(localStorage.getItem(SAVED_EMAILS_KEY) || '[]');
-      if (Array.isArray(parsed)) saved = parsed;
-    } catch (_) {}
-    const merged = [];
-    const seen = new Set();
-    for (const item of [...saved, ...DEFAULT_QUICK_ACCOUNTS]) {
-      const email = String(item?.email || '').trim().toLowerCase();
-      if (!email || seen.has(email)) continue;
-      seen.add(email);
-      merged.push({
-        name: String(item?.name || email.split('@')[0]).trim(),
-        email,
-        avatar: item?.avatar || '🔵',
-      });
-    }
-    return merged;
-  }
-
-  function rememberAccount(acc) {
-    const email = String(acc?.email || '').trim().toLowerCase();
-    if (!email || email.endsWith('@mindflux.local')) return;
-    let saved = [];
-    try {
-      const parsed = JSON.parse(localStorage.getItem(SAVED_EMAILS_KEY) || '[]');
-      if (Array.isArray(parsed)) saved = parsed;
-    } catch (_) {}
-    const next = [
-      {
-        name: String(acc?.name || email.split('@')[0]).trim(),
-        email,
-        avatar: acc?.avatar || '🔵',
-      },
-      ...saved.filter((item) => String(item?.email || '').trim().toLowerCase() !== email),
-    ].slice(0, 8);
-    localStorage.setItem(SAVED_EMAILS_KEY, JSON.stringify(next));
-  }
-
   function loadExternalScript(src) {
     return new Promise((resolve, reject) => {
       const existing = document.querySelector(`script[src="${src}"]`);
@@ -163,23 +117,32 @@
     return supabaseLoaderPromise;
   }
 
+  function initFirebaseAuthSync(cfg) {
+    if (!cfg?.firebaseApiKey || !cfg?.firebaseAuthDomain || !global.firebase?.auth) return null;
+    if (!firebaseAuthInstance) {
+      if (!global.firebase.apps.length) {
+        global.firebase.initializeApp({
+          apiKey: cfg.firebaseApiKey,
+          authDomain: cfg.firebaseAuthDomain,
+          databaseURL: cfg.firebaseDbUrl || undefined,
+        });
+      }
+      firebaseAuthInstance = global.firebase.auth();
+    }
+    return firebaseAuthInstance;
+  }
+
   async function ensureFirebaseAuth(cfg) {
     if (!cfg.firebaseApiKey || !cfg.firebaseAuthDomain) return null;
-    if (firebaseAuthInstance) return firebaseAuthInstance;
+    const syncAuth = initFirebaseAuthSync(cfg);
+    if (syncAuth) return syncAuth;
     if (!firebaseLoaderPromise) {
       firebaseLoaderPromise = (async () => {
         await loadExternalScript('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
         await loadExternalScript('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js');
-        if (!global.firebase) throw new Error('Firebase SDK unavailable');
-        if (!global.firebase.apps.length) {
-          global.firebase.initializeApp({
-            apiKey: cfg.firebaseApiKey,
-            authDomain: cfg.firebaseAuthDomain,
-            databaseURL: cfg.firebaseDbUrl || undefined,
-          });
-        }
-        firebaseAuthInstance = global.firebase.auth();
-        return firebaseAuthInstance;
+        const loaded = initFirebaseAuthSync(cfg);
+        if (!loaded) throw new Error('Firebase SDK unavailable');
+        return loaded;
       })();
     }
     return firebaseLoaderPromise;
@@ -208,15 +171,6 @@
     const guestBtn = document.getElementById('guestExploreBtn');
     const forgotBtn = document.getElementById('authForgotBtn');
     const returnWorkBtn = document.getElementById('homeReturnWorkBtn');
-
-    // Google / Email Account Confirmation Picker Modal elements
-    const googleModal = document.getElementById('googleAccountModal');
-    const googleModalClose = document.getElementById('closeGoogleModalBtn');
-    const googleSavedAccountsList = document.getElementById('googleSavedAccountsList');
-    const googleCustomForm = document.getElementById('googleCustomForm');
-    const googleCustomName = document.getElementById('googleCustomName');
-    const googleCustomEmail = document.getElementById('googleCustomEmail');
-    const googlePickerErrorBox = document.getElementById('googlePickerErrorBox');
 
     // Topbar nav elements in Protected Dashboard
     const topUserLabel = document.getElementById('topUserBadge');
@@ -247,17 +201,6 @@
       }
       errorBox.textContent = msg;
       errorBox.classList.remove('hidden');
-    }
-
-    function showPickerError(msg) {
-      if (!googlePickerErrorBox) return;
-      if (!msg) {
-        googlePickerErrorBox.classList.add('hidden');
-        googlePickerErrorBox.textContent = '';
-        return;
-      }
-      googlePickerErrorBox.textContent = msg;
-      googlePickerErrorBox.classList.remove('hidden');
     }
 
     function applyPageVisibility(showHomeExplicitly = false) {
@@ -300,11 +243,8 @@
         picture: user.picture || '',
         signedInAt: Date.now(),
       };
-      rememberAccount(session);
       saveSession(session);
       showAuthError('');
-      showPickerError('');
-      if (googleModal) googleModal.classList.add('hidden');
       if (global.MindfluxAudio) global.MindfluxAudio.playVictory();
       applyPageVisibility(false);
     }
@@ -408,7 +348,7 @@
         let auth = firebaseAuthInstance;
         let provider = null;
         try {
-          if (!auth) auth = await ensureFirebaseAuth(cfg);
+          if (!auth) auth = initFirebaseAuthSync(cfg) || (await ensureFirebaseAuth(cfg));
           provider = new global.firebase.auth.GoogleAuthProvider();
           provider.setCustomParameters({ prompt: 'select_account' });
           const cred = await auth.signInWithPopup(provider);
@@ -543,47 +483,6 @@
       }
     }
 
-    function renderSavedAccountsList() {
-      if (!googleSavedAccountsList) return;
-      const accounts = loadRememberedAccounts();
-      googleSavedAccountsList.innerHTML = accounts.map((acc) => `
-        <button type="button" class="google-acc-btn" data-pick-email="${escapeHtml(acc.email)}" data-pick-name="${escapeHtml(acc.name)}" data-pick-avatar="${escapeHtml(acc.avatar || '🔵')}">
-          <span class="google-acc-left">
-            <span class="google-avatar">${escapeHtml(acc.avatar || '🔵')}</span>
-            <span>
-              <strong>${escapeHtml(acc.name)}</strong>
-              <div class="mono-meta">${escapeHtml(acc.email)}</div>
-            </span>
-          </span>
-          <span class="google-acc-go">Confirm →</span>
-        </button>
-      `).join('');
-
-      googleSavedAccountsList.querySelectorAll('[data-pick-email]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          completeSignIn({
-            name: btn.dataset.pickName || 'Creator',
-            email: btn.dataset.pickEmail || 'student@gmail.com',
-            provider: 'google',
-            avatar: btn.dataset.pickAvatar || '🔵',
-          });
-        });
-      });
-    }
-
-    function openGoogleAccountModal() {
-      renderSavedAccountsList();
-      showPickerError('');
-      const typedEmail = String(emailInput?.value || '').trim().toLowerCase();
-      if (googleCustomEmail && typedEmail && typedEmail.includes('@')) {
-        googleCustomEmail.value = typedEmail;
-      }
-      googleModal?.classList.remove('hidden');
-      if (!googleSavedAccountsList?.children?.length) {
-        googleCustomEmail?.focus();
-      }
-    }
-
     function renderHomeDemo(rawText) {
       if (!demoResultEl) return;
       const engine = global.MindfluxEngine;
@@ -633,7 +532,7 @@
       if ((cfg.supabaseUrl && cfg.supabaseAnonKey) || cfg.googleClientId || (cfg.firebaseApiKey && cfg.firebaseAuthDomain)) {
         await launchRealGoogleOAuth(cfg);
       } else {
-        openGoogleAccountModal();
+        showAuthError('Google Sign-In config missing — hard-refresh the page or set Firebase/Supabase in Cloud Sync.');
       }
     }
 
@@ -806,22 +705,6 @@
     });
 
     googleBtn?.addEventListener('click', handleQuickOrOAuthGoogleSignIn);
-
-    googleCustomForm?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const gEmail = String(googleCustomEmail?.value || '').trim().toLowerCase();
-      const gName = String(googleCustomName?.value || '').trim() || (gEmail.split('@')[0] || 'Creator');
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gEmail)) {
-        showPickerError('Please enter a valid email address (for example name@gmail.com).');
-        return;
-      }
-      completeSignIn({ name: gName, email: gEmail, provider: 'google', avatar: '🔵' });
-    });
-
-    googleModalClose?.addEventListener('click', () => googleModal?.classList.add('hidden'));
-    googleModal?.addEventListener('click', (e) => {
-      if (e.target === googleModal) googleModal.classList.add('hidden');
-    });
 
     guestBtn?.addEventListener('click', () => {
       completeSignIn({ name: 'Explorer', email: 'explorer@mindflux.local', provider: 'guest', avatar: '⚡' });
