@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=IBM+Plex+Mono:wght@500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261227l" />
+  <link rel="stylesheet" href="styles.css?v=20261227m" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -147,27 +147,27 @@
       </div>
       <div class="home-bento-grid">
         <article class="home-bento-card" style="background:#BAE6FD;">
-          <h3>📅 Smart Project Calendar &amp; Today Tab</h3>
+          <h3 class="modal-icon-heading"><img src="flux-calendar-icon.svg" alt="" class="eco-icon-img" /><span>🗓️ Smart Project Calendar &amp; Today Tab</span></h3>
           <p>Spread Big Notes, Small Stickies &amp; Hero Missions cleanly across dates with high-contrast color coding and importance badges.</p>
         </article>
         <article class="home-bento-card" style="background:#E3D5FF;">
-          <h3>🪐 Flux Capsule (Time Capsule)</h3>
+          <h3 class="modal-icon-heading"><img src="flux-capsule-icon.svg" alt="" class="eco-icon-img" /><span>🔮 Flux Capsule (Time Capsule)</span></h3>
           <p>Seal notes, sketches &amp; letters to your future self with live countdowns and AI links to new ideas.</p>
         </article>
         <article class="home-bento-card" style="background:#FFF4B8;">
-          <h3>🏆 Flux Vault (Trophy Portfolio)</h3>
+          <h3 class="modal-icon-heading"><img src="flux-vault-icon-v2.svg" alt="" class="eco-icon-img" /><span>💎 Flux Vault (Trophy Portfolio)</span></h3>
           <p>Collect completed projects, certificates, photos &amp; videos, and export polished PDF portfolios anytime.</p>
         </article>
         <article class="home-bento-card" style="background:#D9F9EC;">
-          <h3>🤝 Flux Together (Shared Desks)</h3>
+          <h3 class="modal-icon-heading"><img src="flux-together-icon.svg" alt="" class="eco-icon-img" /><span>🧩 Flux Together (Shared Desks)</span></h3>
           <p>Invite classmates via room links, comment, vote on stickies, and synthesize everyone’s ideas into one team plan.</p>
         </article>
         <article class="home-bento-card" style="background:#FFD6E8;">
-          <h3>✨ Flux Replay (Your Idea Wrapped)</h3>
+          <h3 class="modal-icon-heading"><img src="flux-replay-icon.svg" alt="" class="eco-icon-img" /><span>🎞️ Flux Replay (Your Idea Wrapped)</span></h3>
           <p>Swipe through weekly, monthly &amp; yearly recap cards with XP, insights, and exportable PNG posters.</p>
         </article>
         <article class="home-bento-card" style="background:#CFE8FF;">
-          <h3>📸 Snap &amp; Flux + 🤖 Flux Bot</h3>
+          <h3 class="modal-icon-heading"><img src="flux-snap-icon.svg" alt="" class="eco-icon-img" /><span>🪄 Snap &amp; Flux + 🤖 Flux Bot</span></h3>
           <p>Snap notes or boards into Mindmaps &amp; Flashcards, talk via Mic, and get study help from your animated Robot Assistant.</p>
         </article>
       </div>
@@ -243,27 +243,27 @@
       <div class="eco-group eco-group-modules">
         <span class="eco-group-label">MODULES</span>
         <button type="button" class="eco-pill eco-pill-lavender" data-open-ecosystem="capsule">
-          <span>🪐 FLUX CAPSULE</span>
+          <span class="eco-pill-label"><img src="flux-capsule-icon.svg" alt="" class="eco-icon-img" /><span>🔮 FLUX CAPSULE</span></span>
           <span id="capsuleNavCount" class="eco-pill-badge">0</span>
         </button>
         <button type="button" class="eco-pill eco-pill-yellow" data-open-ecosystem="vault">
-          <span class="eco-pill-label"><img src="flux-vault-icon.png" alt="" class="eco-icon-img" /><span>FLUX VAULT</span></span>
+          <span class="eco-pill-label"><img src="flux-vault-icon-v2.svg" alt="" class="eco-icon-img" /><span>💎 FLUX VAULT</span></span>
           <span id="vaultNavCount" class="eco-pill-badge">0</span>
         </button>
         <button type="button" class="eco-pill eco-pill-mint" data-open-ecosystem="together">
-          <span>🤝 FLUX TOGETHER</span>
+          <span class="eco-pill-label"><img src="flux-together-icon.svg" alt="" class="eco-icon-img" /><span>🧩 FLUX TOGETHER</span></span>
           <span id="togetherNavCount" class="eco-pill-badge">SYNC</span>
         </button>
         <button type="button" class="eco-pill eco-pill-pink" data-open-ecosystem="replay">
-          <span>✨ FLUX REPLAY</span>
+          <span class="eco-pill-label"><img src="flux-replay-icon.svg" alt="" class="eco-icon-img" /><span>🎞️ FLUX REPLAY</span></span>
           <span class="eco-pill-badge">WRAP</span>
         </button>
         <button type="button" class="eco-pill eco-pill-sky" data-open-ecosystem="snap">
-          <span>📸 SNAP &amp; FLUX</span>
+          <span class="eco-pill-label"><img src="flux-snap-icon.svg" alt="" class="eco-icon-img" /><span>🪄 SNAP &amp; FLUX</span></span>
           <span id="snapNavCount" class="eco-pill-badge">0</span>
         </button>
         <button type="button" class="eco-pill eco-pill-calendar" data-open-ecosystem="calendar">
-          <span>📅 FLUX CALENDAR</span>
+          <span class="eco-pill-label"><img src="flux-calendar-icon.svg" alt="" class="eco-icon-img" /><span>🗓️ CALENDAR</span></span>
           <span id="calendarNavCount" class="eco-pill-badge">0</span>
         </button>
       </div>
@@ -315,7 +315,7 @@
             <div class="footer-left">
               <button id="voiceBtn" class="btn btn-cream btn-xs" type="button">🎙️ TALK TO TYPE</button>
               <button id="snapCameraTriggerBtn" class="btn btn-pastel-ice btn-xs" type="button" title="Open live camera to Snap &amp; Flux">📷 CAMERA</button>
-              <button class="btn btn-pastel-ice btn-xs" type="button" data-open-ecosystem="snap" title="Upload photo, board, or sketch to Snap &amp; Flux">🖼️ SNAP &amp; FLUX</button>
+              <button class="btn btn-pastel-ice btn-xs" type="button" data-open-ecosystem="snap" title="Upload photo, board, or sketch to Snap &amp; Flux">🪄 SNAP &amp; FLUX</button>
               <button id="clearInputBtn" class="btn btn-cream btn-xs" type="button">🧹 CLEAR</button>
               <span id="charMeta" class="mono-meta">0 words</span>
             </div>
@@ -334,23 +334,30 @@
       </section>
     </section>
 
-    <!-- INLINE EXPANDABLE DAYS CALENDAR (REPLACES SCHEDULE PANEL) -->
+    <!-- INLINE EXPANDABLE DAYS CALENDAR (VIBRANT SEASONAL PLANNER) -->
     <aside id="heroCalendarPanel" class="hero-calendar-panel card-brutal" aria-label="Interactive MindFlux Days Calendar">
-      <div class="hero-cal-head">
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span class="step-stamp">CALENDAR</span>
-          <h2 id="heroCalMonthLabel" class="hero-cal-month">Month Year</h2>
-          <span id="heroCalCountPill" class="badge-brutal">0 PLANNED</span>
+      <div class="hero-cal-banner" id="heroCalBanner">
+        <div class="hero-cal-head">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <img src="flux-calendar-icon.svg" alt="" class="eco-icon-img" />
+            <h2 id="heroCalMonthLabel" class="hero-cal-month">Month Year</h2>
+            <span id="heroCalSeasonBadge" class="hero-cal-season-pill">❄️ Winter Quest</span>
+            <span id="heroCalCountPill" class="badge-brutal badge-lime">0 PLANNED</span>
+          </div>
+          <div class="hero-cal-controls">
+            <button id="heroCalPrevBtn" class="mini-btn" type="button" title="Previous month">◀</button>
+            <button id="heroCalTodayBtn" class="mini-btn" type="button" title="Jump to Today">☀️ Today</button>
+            <button id="heroCalNextBtn" class="mini-btn" type="button" title="Next month">▶</button>
+            <button id="heroCalAutoPlanBtn" class="btn btn-yellow btn-xs" type="button" title="Auto-spread unscheduled tasks across upcoming days">✨ AUTO-PLAN</button>
+            <button id="expandCalendarBtn" class="btn btn-yellow btn-xs" type="button" title="Expand Calendar fullscreen">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:4px;"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              EXPAND
+            </button>
+          </div>
         </div>
-        <div class="hero-cal-controls">
-          <button id="heroCalPrevBtn" class="mini-btn" type="button" title="Previous month">◀</button>
-          <button id="heroCalTodayBtn" class="mini-btn" type="button" title="Jump to Today">☀️ Today</button>
-          <button id="heroCalNextBtn" class="mini-btn" type="button" title="Next month">▶</button>
-          <button id="heroCalAutoPlanBtn" class="btn btn-yellow btn-xs" type="button" title="Auto-spread unscheduled tasks across upcoming days">✨ AUTO-PLAN</button>
-          <button id="expandCalendarBtn" class="btn btn-yellow btn-xs" type="button" title="Expand Calendar fullscreen">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:4px;"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-            EXPAND
-          </button>
+        <div class="hero-cal-meter-row">
+          <div class="hero-cal-meter-track"><div id="heroCalProgressFill" class="hero-cal-meter-fill"></div></div>
+          <span id="heroCalProgressBadge" class="mono-meta" style="font-weight:700;">🏁 0/0 DONE</span>
         </div>
       </div>
       <div id="heroCalMonthGrid" class="hero-cal-grid"></div>
@@ -397,7 +404,7 @@
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <button id="agendaAutoPlanBtn" class="btn btn-yellow btn-xs" type="button" title="Auto-spread unscheduled tasks across upcoming dates">✨ AUTO-PLAN</button>
-              <button id="openFullCalendarBtn" class="btn btn-pastel-ice btn-xs" type="button">📅 EXPAND CAL</button>
+              <button id="openFullCalendarBtn" class="btn btn-pastel-ice btn-xs" type="button">🗓️ EXPAND CAL</button>
             </div>
           </div>
           <div class="agenda-toggle-bar">
@@ -750,6 +757,31 @@
           <div id="bgOptions" class="options-grid"></div>
         </div>
 
+        <!-- Calendar Background Theme -->
+        <div class="settings-block">
+          <h3>🗓️ CALENDAR PANEL BACKGROUND</h3>
+          <p class="settings-hint">Pick a custom look for both the Hero Calendar and Expanded Planner.</p>
+          <div id="calendarBgOptions" class="options-grid"></div>
+        </div>
+
+        <!-- Schedule Background Theme -->
+        <div class="settings-block">
+          <h3>📋 MY SCHEDULE BACKGROUND</h3>
+          <p class="settings-hint">Customize the backdrop behind Today / This Week items in My Schedule.</p>
+          <div id="scheduleBgOptions" class="options-grid"></div>
+        </div>
+
+        <!-- Uniform One-Color Dashboard Theme -->
+        <div class="settings-block settings-uniform-block">
+          <div class="settings-block-head">
+            <h3>🎨 UNIFORM ONE-COLOR DASHBOARD THEME</h3>
+          </div>
+          <p class="settings-hint">
+            Make the entire dashboard (playground, calendar, schedule, reminders, desk, board &amp; stickies) follow ONE cohesive color family, or stay Multi-Color!
+          </p>
+          <div id="uniformThemeOptions" class="options-grid"></div>
+        </div>
+
         <!-- Studio Board Surface -->
         <div class="settings-block">
           <h3>STUDIO BOARD SURFACE (WHITEBOARD / CHALKBOARD)</h3>
@@ -974,7 +1006,7 @@
       <div class="modal-header eco-head-lavender">
         <div>
           <span class="step-stamp">TIME CAPSULE</span>
-          <h2 id="capsuleModalTitle">🪐 Flux Capsule — Ideas for the Future</h2>
+          <h2 id="capsuleModalTitle" class="modal-icon-heading"><img src="flux-capsule-icon.svg" alt="" class="modal-title-icon-img" /><span>🔮 Flux Capsule — Ideas for the Future</span></h2>
         </div>
         <button id="closeCapsuleBtn" class="btn btn-cream btn-sm" type="button">✕ CLOSE</button>
       </div>
@@ -1014,7 +1046,7 @@
       <div class="modal-header eco-head-yellow">
         <div>
           <span class="step-stamp">PORTFOLIO &amp; TROPHIES</span>
-          <h2 id="vaultModalTitle" class="modal-icon-heading"><img src="flux-vault-icon.png" alt="" class="modal-title-icon-img" /><span>Flux Vault — Achievement Portfolio</span></h2>
+          <h2 id="vaultModalTitle" class="modal-icon-heading"><img src="flux-vault-icon-v2.svg" alt="" class="modal-title-icon-img" /><span>💎 Flux Vault — Achievement Portfolio</span></h2>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button id="vaultDownloadPdfBtn" class="btn btn-lime btn-sm" type="button">📄 EXPORT PDF</button>
@@ -1065,7 +1097,7 @@
       <div class="modal-header eco-head-mint">
         <div>
           <span class="step-stamp">REAL-TIME SHARED DESK</span>
-          <h2 id="togetherModalTitle">🤝 Flux Together — Collaborative Desk</h2>
+          <h2 id="togetherModalTitle" class="modal-icon-heading"><img src="flux-together-icon.svg" alt="" class="modal-title-icon-img" /><span>🧩 Flux Together — Collaborative Desk</span></h2>
         </div>
         <button id="closeTogetherBtn" class="btn btn-cream btn-sm" type="button">✕ CLOSE</button>
       </div>
@@ -1100,7 +1132,7 @@
             <span class="mono-meta">Live across open tabs + optional Firebase RTDB sync</span>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button type="submit" class="btn btn-cream btn-xs">📌 ADD TEAM STICKY</button>
-              <button id="fluxTogetherActionBtn" type="button" class="btn btn-lime btn-sm">🤝 FLUX TOGETHER</button>
+              <button id="fluxTogetherActionBtn" type="button" class="btn btn-lime btn-sm">🧩 FLUX TOGETHER</button>
             </div>
           </div>
         </form>
@@ -1117,7 +1149,7 @@
       <div class="modal-header eco-head-pink">
         <div>
           <span class="step-stamp">YOUR CREATIVE WRAPPED</span>
-          <h2 id="replayModalTitle">✨ Flux Replay — Your Story in Ideas</h2>
+          <h2 id="replayModalTitle" class="modal-icon-heading"><img src="flux-replay-icon.svg" alt="" class="modal-title-icon-img" /><span>🎞️ Flux Replay — Your Story in Ideas</span></h2>
         </div>
         <button id="closeReplayBtn" class="btn btn-cream btn-sm" type="button">✕ CLOSE</button>
       </div>
@@ -1151,7 +1183,7 @@
       <div class="modal-header eco-head-sky">
         <div>
           <span class="step-stamp">MULTIMODAL CAPTURE</span>
-          <h2 id="snapModalTitle">📸 Snap &amp; Flux — Turn Anything Into Action</h2>
+          <h2 id="snapModalTitle" class="modal-icon-heading"><img src="flux-snap-icon.svg" alt="" class="modal-title-icon-img" /><span>🪄 Snap &amp; Flux — Turn Anything Into Action</span></h2>
         </div>
         <button id="closeSnapBtn" class="btn btn-cream btn-sm" type="button">✕ CLOSE</button>
       </div>
@@ -1167,7 +1199,7 @@
 
         <div id="snapCameraBox" class="snap-camera-box hidden">
           <video id="snapVideoPreview" autoplay playsinline muted></video>
-          <button id="snapCaptureFrameBtn" class="btn btn-lime btn-sm" type="button">📸 TAKE PHOTO NOW</button>
+          <button id="snapCaptureFrameBtn" class="btn btn-lime btn-sm" type="button">🪄 CAPTURE PHOTO NOW</button>
         </div>
 
         <div class="snap-workspace-grid">
@@ -1211,14 +1243,14 @@
       <div class="modal-header eco-head-calendar">
         <div>
           <span class="step-stamp">PROJECT &amp; STICKY SCHEDULE</span>
-          <h2 id="calendarModalTitle">📅 Flux Calendar — Plan Every Quest &amp; Note</h2>
+          <h2 id="calendarModalTitle" class="modal-icon-heading"><img src="flux-calendar-icon.svg" alt="" class="modal-title-icon-img" /><span>🗓️ Flux Calendar — Plan Every Quest &amp; Note</span></h2>
         </div>
         <button id="closeCalendarBtn" class="btn btn-cream btn-sm" type="button">✕ CLOSE</button>
       </div>
       <div class="modal-body">
         <div class="cal-hero-banner">
           <div>
-            <span class="badge-brutal badge-lime">📅 MONTH VIEW &amp; SMART SCHEDULE</span>
+            <span class="badge-brutal badge-lime">🗓️ MONTH VIEW &amp; SMART SCHEDULE</span>
             <h3 id="calMonthLabel" style="margin:4px 0 0; font-size:1.35rem;">Month</h3>
           </div>
           <div class="cal-toolbar-btns">
@@ -1277,17 +1309,17 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/autocorrect.js"></script>
-  <script src="js/synthesizer.js?v=20261227l"></script>
-  <script src="js/auth_config.js?v=20261227l"></script>
-  <script src="js/cloud_bridge.js?v=20261227l"></script>
-  <script src="js/flux_capsule.js?v=20261227l"></script>
-  <script src="js/flux_vault.js?v=20261227l"></script>
-  <script src="js/flux_together.js?v=20261227l"></script>
-  <script src="js/flux_replay.js?v=20261227l"></script>
-  <script src="js/snap_flux.js?v=20261227l"></script>
-  <script src="js/flux_calendar.js?v=20261227l"></script>
-  <script src="js/auth_home.js?v=20261227l"></script>
-  <script src="js/app.js?v=20261227l"></script>
-  <script src="js/flux_agent.js?v=20261227l"></script>
+  <script src="js/synthesizer.js?v=20261227m"></script>
+  <script src="js/auth_config.js?v=20261227m"></script>
+  <script src="js/cloud_bridge.js?v=20261227m"></script>
+  <script src="js/flux_capsule.js?v=20261227m"></script>
+  <script src="js/flux_vault.js?v=20261227m"></script>
+  <script src="js/flux_together.js?v=20261227m"></script>
+  <script src="js/flux_replay.js?v=20261227m"></script>
+  <script src="js/snap_flux.js?v=20261227m"></script>
+  <script src="js/flux_calendar.js?v=20261227m"></script>
+  <script src="js/auth_home.js?v=20261227m"></script>
+  <script src="js/app.js?v=20261227m"></script>
+  <script src="js/flux_agent.js?v=20261227m"></script>
 </body>
 </html>

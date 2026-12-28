@@ -246,7 +246,7 @@
       const title = titleInput.value.trim() || 'Captured Notes';
       const rawLines = linesInput.value.trim();
       if (!rawLines) {
-        if (global.MindfluxAppBridge) global.MindfluxAppBridge.showToast('📸 Capture or add extracted notes first!');
+        if (global.MindfluxAppBridge) global.MindfluxAppBridge.showToast('🪄 Capture or add extracted notes first!');
         return;
       }
       const combined = `${title}\n${rawLines}`;

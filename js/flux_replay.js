@@ -313,15 +313,15 @@
     shareTextBtn?.addEventListener('click', () => {
       const d = computeReplayData(period);
       const summary = [
-        `✨ My MindFlux Replay (${d.periodLabel})`,
-        `🏆 Rank: ${d.rank} (${d.xp} XP)`,
+        `🎞️ My MindFlux Replay (${d.periodLabel})`,
+        `💎 Rank: ${d.rank} (${d.xp} XP)`,
         `💡 Ideas Captured: ${d.ideasCaptured} | ✅ Tasks Completed: ${d.tasksCompleted} (${d.completionPct}%)`,
         `🎯 Next Week Priorities: ${d.nextPriorities.join(' · ')}`,
       ].join('\n');
       if (navigator.share) {
         navigator.share({ title: 'My MindFlux Replay', text: summary }).catch(() => {});
       } else if (global.MindfluxAppBridge) {
-        global.MindfluxAppBridge.copyText(summary, '✨ Copied Replay summary to clipboard!');
+        global.MindfluxAppBridge.copyText(summary, '🎞️ Copied Replay summary to clipboard!');
       }
     });
 

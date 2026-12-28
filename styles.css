@@ -2804,12 +2804,12 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 10px;
+  padding: 5px 9px;
   border: 2.5px solid #111111;
   border-radius: 12px;
   box-shadow: 3px 3px 0 #111111;
   font-family: var(--font-display);
-  font-size: 0.76rem;
+  font-size: 0.73rem;
   font-weight: 800;
   color: #111111;
   cursor: pointer;
@@ -2839,8 +2839,8 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
 }
 
 .eco-icon-img {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   object-fit: contain;
   display: block;
   flex-shrink: 0;
@@ -3682,7 +3682,8 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
   gap: 8px;
   padding: 12px 15px 14px;
   height: 100%;
-  background: rgba(255, 255, 255, 0.96);
+  background: var(--cal-panel-bg, linear-gradient(155deg, #f3e8ff 0%, #e0f2fe 52%, #fef9c3 100%));
+  transition: background 0.25s ease;
 }
 
 .hero-calendar-panel.calendar-expanded {
@@ -3692,9 +3693,21 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
   height: auto;
   justify-content: flex-start;
   border-radius: 0;
-  background: #fffdf7;
+  background: var(--cal-panel-bg, #fffdf7);
   padding: 20px 26px 40px;
   overflow-y: auto;
+}
+
+.hero-cal-banner {
+  padding: 10px 12px;
+  border: 2.5px solid #111111;
+  border-radius: 14px;
+  background: var(--cal-season-grad, linear-gradient(135deg, #dbeafe 0%, #e0e7ff 52%, #fce7f3 100%));
+  box-shadow: 3px 3px 0 #111111;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #111111;
 }
 
 .hero-cal-head {
@@ -3708,6 +3721,43 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
 .hero-cal-month {
   margin: 0;
   font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.hero-cal-season-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1.8px solid #111111;
+  border-radius: 999px;
+  background: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.hero-cal-meter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hero-cal-meter-track {
+  flex: 1;
+  height: 9px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1.8px solid #111111;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.hero-cal-meter-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #38bdf8 0%, #a855f7 50%, #84cc16 100%);
+  border-radius: 999px;
+  transition: width 0.35s ease;
 }
 
 .hero-cal-controls {
@@ -3720,14 +3770,14 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
 .hero-cal-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  gap: 5px;
 }
 
 .cal-day-cell.is-compact {
-  min-height: 38px;
-  padding: 3px 5px;
+  min-height: 41px;
+  padding: 4px 5px;
   gap: 2px;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
 .cal-day-cell.is-compact .cal-cell-head {
@@ -3743,36 +3793,47 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
   padding: 7px;
 }
 
-.hero-day-dots {
+.hero-day-badges {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 3px;
-  flex-wrap: wrap;
   margin-top: 2px;
 }
 
-.hero-day-dots i {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  border: 1px solid #111111;
+.hero-day-emoji {
+  font-size: 0.76rem;
+  line-height: 1;
 }
 
-.hero-day-dots b {
+.cal-day-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  border: 1.5px solid #111111;
+  color: #ffffff;
   font-family: var(--font-mono);
   font-size: 0.6rem;
-  color: #111111;
+  font-weight: 800;
 }
 
 .hero-cal-day-panel {
   padding: 8px 11px;
-  background: #f8fafc;
+  background: var(--cal-inspector-bg, rgba(255, 255, 255, 0.9));
   border: 2px solid #111111;
-  border-radius: 11px;
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.cal-compact-expand-btn {
+  background: linear-gradient(135deg, #d9ff42 0%, #fef08a 100%) !important;
+  font-weight: 800;
 }
 
 .cal-compact-summary {
@@ -3785,7 +3846,8 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
   flex-direction: column;
   gap: 8px;
   padding: 14px 16px;
-  background: rgba(255, 255, 255, 0.96);
+  background: var(--schedule-panel-bg, linear-gradient(160deg, #fffdf7 0%, #f8fafc 100%));
+  transition: background 0.25s ease;
 }
 
 .agenda-head {
@@ -3905,18 +3967,24 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
 .cal-weekday {
   text-align: center;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.71rem;
   font-weight: 800;
-  padding: 4px;
-  background: #111111;
-  color: var(--lime);
-  border-radius: 8px;
+  padding: 5px 4px;
+  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+  color: #e0f2fe;
+  border: 1.8px solid #111111;
+  border-radius: 9px;
+}
+
+.cal-weekday.is-weekend {
+  background: linear-gradient(135deg, #9d174d 0%, #be185d 100%);
+  color: #fce7f3;
 }
 
 .cal-day-cell {
   min-height: 88px;
   padding: 6px;
-  background: #ffffff;
+  background: var(--cal-cell-bg, #ffffff);
   border: 2px solid #111111;
   border-radius: 11px;
   box-shadow: 2px 2px 0 #111111;
@@ -3926,21 +3994,43 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
   gap: 4px;
   text-align: left;
   cursor: pointer;
+  color: #111111;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.18s ease;
+}
+
+.cal-day-cell:hover:not(.is-blank) {
+  transform: translate(-1.5px, -2px);
+  box-shadow: 4px 4px 0 #111111;
+}
+
+.cal-day-cell.is-weekend:not(.is-today):not(.has-items) {
+  background: rgba(252, 231, 243, 0.68);
+}
+
+.cal-day-cell.has-items:not(.is-today) {
+  background: var(--cell-tint, #e0f2fe);
+  border-top: 4px solid var(--cell-accent, #2563eb);
+}
+
+.cal-day-cell.is-all-done:not(.is-today) {
+  background: linear-gradient(135deg, #dcfce7 0%, #ecfccb 100%);
+  border-top-color: #16a34a;
 }
 
 .cal-day-cell.is-blank {
-  background: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.32);
   border-style: dashed;
   box-shadow: none;
   cursor: default;
 }
 
 .cal-day-cell.is-today {
-  background: #FEF9C3;
+  background: linear-gradient(135deg, #fef08a 0%, #d9ff42 100%);
+  box-shadow: 3px 3px 0 #111111, 0 0 0 2px rgba(250, 204, 21, 0.45);
 }
 
 .cal-day-cell.is-selected {
-  outline: 3px solid #2563EB;
+  outline: 3px solid #2563eb;
   box-shadow: 4px 4px 0 #111111;
 }
 
@@ -4067,4 +4157,228 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
     grid-template-columns: repeat(7, minmax(42px, 1fr));
     overflow-x: auto;
   }
+}
+
+/* ============================================================================
+   CALENDAR PANEL BACKGROUNDS (HERO CALENDAR, EXPANDED PLANNER & MODAL)
+   ============================================================================ */
+body[data-calendar-bg="aurora-pastel"] {
+  --cal-panel-bg: linear-gradient(155deg, #f3e8ff 0%, #e0f2fe 52%, #fef9c3 100%);
+  --cal-inspector-bg: rgba(255, 255, 255, 0.9);
+  --cal-cell-bg: #ffffff;
+}
+body[data-calendar-bg="sky-clouds"] {
+  --cal-panel-bg: linear-gradient(155deg, #dbeafe 0%, #e0f2fe 55%, #ffffff 100%);
+  --cal-inspector-bg: rgba(240, 249, 255, 0.94);
+  --cal-cell-bg: #f8fcff;
+}
+body[data-calendar-bg="mint-graph"] {
+  --cal-panel-bg:
+    linear-gradient(rgba(16, 185, 129, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(16, 185, 129, 0.08) 1px, transparent 1px),
+    linear-gradient(155deg, #ecfdf5 0%, #d1fae5 100%);
+  --cal-inspector-bg: rgba(236, 253, 245, 0.95);
+  --cal-cell-bg: #ffffff;
+}
+body[data-calendar-bg="mint-graph"] .hero-calendar-panel {
+  background-size: 20px 20px, 20px 20px, 100% 100%;
+}
+body[data-calendar-bg="sunset-peach"] {
+  --cal-panel-bg: linear-gradient(155deg, #ffedd5 0%, #ffe4e6 55%, #fef3c7 100%);
+  --cal-inspector-bg: rgba(255, 247, 237, 0.94);
+  --cal-cell-bg: #fffbf7;
+}
+body[data-calendar-bg="butter-linen"] {
+  --cal-panel-bg: linear-gradient(155deg, #fef9c3 0%, #fef3c7 60%, #fffbeb 100%);
+  --cal-inspector-bg: rgba(254, 252, 232, 0.95);
+  --cal-cell-bg: #fffef5;
+}
+body[data-calendar-bg="clean-frost"] {
+  --cal-panel-bg: linear-gradient(155deg, #ffffff 0%, #f1f5f9 100%);
+  --cal-inspector-bg: #f8fafc;
+  --cal-cell-bg: #ffffff;
+}
+body[data-calendar-bg="starlight-navy"] {
+  --cal-panel-bg: radial-gradient(circle at top right, #312e81 0%, #172033 55%, #0f172a 100%);
+  --cal-inspector-bg: rgba(30, 41, 59, 0.95);
+  --cal-cell-bg: #1e293b;
+}
+body[data-calendar-bg="starlight-navy"] .hero-calendar-panel,
+body[data-calendar-bg="starlight-navy"] .hero-cal-day-panel,
+body[data-calendar-bg="starlight-navy"] .eco-modal-calendar .modal-body {
+  color: #f8fafc;
+}
+body[data-calendar-bg="starlight-navy"] .hero-cal-day-panel strong {
+  color: #f8fafc;
+}
+body[data-calendar-bg="starlight-navy"] .cal-day-cell:not(.has-items):not(.is-today):not(.is-blank) {
+  background: #1e293b;
+  color: #f8fafc;
+  border-color: #64748b;
+}
+body[data-calendar-bg="starlight-navy"] .cal-day-cell.is-weekend:not(.has-items):not(.is-today) {
+  background: #2e2447;
+  color: #fce7f3;
+}
+body[data-calendar-bg="starlight-navy"] .cal-day-cell.is-blank {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+body[data-calendar-bg="starlight-navy"] #calendarModal .modal-sheet {
+  background: #172033;
+  color: #f8fafc;
+}
+
+/* ============================================================================
+   MY SCHEDULE PANEL BACKGROUNDS
+   ============================================================================ */
+body[data-schedule-bg="clean-paper"] {
+  --schedule-panel-bg: linear-gradient(160deg, #fffdf7 0%, #f8fafc 100%);
+}
+body[data-schedule-bg="sky-grid"] {
+  --schedule-panel-bg:
+    linear-gradient(rgba(14, 165, 233, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(14, 165, 233, 0.1) 1px, transparent 1px),
+    linear-gradient(155deg, #f0f9ff 0%, #e0f2fe 100%);
+}
+body[data-schedule-bg="sky-grid"] .agenda-panel {
+  background-size: 18px 18px, 18px 18px, 100% 100%;
+}
+body[data-schedule-bg="mint-breeze"] {
+  --schedule-panel-bg: linear-gradient(155deg, #ecfdf5 0%, #d1fae5 100%);
+}
+body[data-schedule-bg="lavender-mist"] {
+  --schedule-panel-bg: linear-gradient(155deg, #faf5ff 0%, #f3e8ff 100%);
+}
+body[data-schedule-bg="sunny-cream"] {
+  --schedule-panel-bg: linear-gradient(155deg, #fefce8 0%, #fef08a 100%);
+}
+body[data-schedule-bg="peach-blush"] {
+  --schedule-panel-bg: linear-gradient(155deg, #fff1f2 0%, #ffe4e6 100%);
+}
+body[data-schedule-bg="galaxy-dark"] {
+  --schedule-panel-bg: radial-gradient(circle at top left, #312e81 0%, #172033 58%, #0f172a 100%);
+}
+body[data-schedule-bg="galaxy-dark"] .agenda-panel {
+  color: #f8fafc;
+}
+body[data-schedule-bg="galaxy-dark"] .agenda-subline {
+  color: #e0f2fe;
+}
+body[data-schedule-bg="galaxy-dark"] .agenda-task-row {
+  color: #111111;
+}
+body[data-schedule-bg="galaxy-dark"] .agenda-empty-fun {
+  background: rgba(30, 41, 59, 0.92);
+  color: #f8fafc;
+  border-color: #94a3b8;
+}
+
+/* ============================================================================
+   UNIFORM ONE-COLOR DASHBOARD THEMES
+   ============================================================================ */
+.settings-uniform-block {
+  background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+  padding: 12px;
+  border: 2.5px solid #111111;
+  border-radius: 14px;
+}
+
+body[data-uniform-theme="sky"] {
+  --uni-bg: linear-gradient(160deg, #dbeafe 0%, #e0f2fe 55%, #f0f9ff 100%);
+  --uni-card: #f0f9ff;
+  --uni-tint: #e0f2fe;
+  --uni-strong: #bae6fd;
+  --uni-hdr: linear-gradient(135deg, #bae6fd 0%, #e0f2fe 100%);
+  --uni-accent: #0369a1;
+}
+body[data-uniform-theme="lavender"] {
+  --uni-bg: linear-gradient(160deg, #ede9fe 0%, #f3e8ff 55%, #faf5ff 100%);
+  --uni-card: #faf5ff;
+  --uni-tint: #f3e8ff;
+  --uni-strong: #ddd6fe;
+  --uni-hdr: linear-gradient(135deg, #ddd6fe 0%, #f3e8ff 100%);
+  --uni-accent: #6d28d9;
+}
+body[data-uniform-theme="mint"] {
+  --uni-bg: linear-gradient(160deg, #d1fae5 0%, #dcfce7 55%, #f0fdf4 100%);
+  --uni-card: #f0fdf4;
+  --uni-tint: #dcfce7;
+  --uni-strong: #a7f3d0;
+  --uni-hdr: linear-gradient(135deg, #a7f3d0 0%, #dcfce7 100%);
+  --uni-accent: #047857;
+}
+body[data-uniform-theme="peach"] {
+  --uni-bg: linear-gradient(160deg, #ffe4e6 0%, #ffedd5 55%, #fff7ed 100%);
+  --uni-card: #fff7ed;
+  --uni-tint: #ffe4e6;
+  --uni-strong: #fecdd3;
+  --uni-hdr: linear-gradient(135deg, #fecdd3 0%, #ffedd5 100%);
+  --uni-accent: #be123c;
+}
+body[data-uniform-theme="butter"] {
+  --uni-bg: linear-gradient(160deg, #fef3c7 0%, #fef9c3 55%, #fffbeb 100%);
+  --uni-card: #fffbeb;
+  --uni-tint: #fef9c3;
+  --uni-strong: #fde68a;
+  --uni-hdr: linear-gradient(135deg, #fde68a 0%, #fef9c3 100%);
+  --uni-accent: #a16207;
+}
+body[data-uniform-theme="mono-cloud"] {
+  --uni-bg: linear-gradient(160deg, #e2e8f0 0%, #f1f5f9 55%, #f8fafc 100%);
+  --uni-card: #ffffff;
+  --uni-tint: #f1f5f9;
+  --uni-strong: #e2e8f0;
+  --uni-hdr: linear-gradient(135deg, #e2e8f0 0%, #f8fafc 100%);
+  --uni-accent: #1e293b;
+}
+
+body[data-uniform-theme]:not([data-uniform-theme="none"]) {
+  --bg: var(--uni-bg);
+  background: var(--uni-bg);
+  color: #111111;
+  --border-color: #111111;
+}
+
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .press-console,
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .notes-group-panel,
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .reminders-spotlight,
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .ecosystem-dock,
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .sprint-banner,
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .mission-col,
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .hero-calendar-panel,
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .agenda-panel,
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .tools-menu-popover {
+  background: var(--uni-card) !important;
+  color: #111111 !important;
+}
+
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .reminders-spotlight {
+  border-left-color: var(--uni-accent);
+}
+
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .hero-cal-banner,
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .hero-cal-day-panel,
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .agenda-empty-fun,
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .desk-table-surface,
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .studio-hero-board,
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .stat-pill-hero {
+  background: var(--uni-hdr) !important;
+  color: #111111 !important;
+}
+
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .eco-pill,
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .step-stamp,
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .cal-day-cell.has-items:not(.is-today) {
+  background: var(--uni-strong) !important;
+  color: #111111 !important;
+}
+
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .cal-weekday {
+  background: var(--uni-accent);
+  color: #ffffff;
+}
+
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .cal-day-cell.is-weekend:not(.is-today):not(.has-items) {
+  background: var(--uni-tint);
 }

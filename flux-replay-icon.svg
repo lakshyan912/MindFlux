@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="repBg" x1="8" y1="10" x2="56" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBCFE8"/>
+      <stop offset="55%" stop-color="#F472B6"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+  </defs>
+  <!-- Retro Play/Rewind Card -->
+  <rect x="8" y="13" width="48" height="39" rx="11" fill="url(#repBg)" stroke="#111111" stroke-width="3"/>
+  <!-- Top film perforation bar -->
+  <rect x="13" y="17" width="7" height="4" rx="1.5" fill="#FFF1F2" stroke="#111111" stroke-width="1.5"/>
+  <rect x="24" y="17" width="7" height="4" rx="1.5" fill="#FFF1F2" stroke="#111111" stroke-width="1.5"/>
+  <rect x="35" y="17" width="7" height="4" rx="1.5" fill="#FFF1F2" stroke="#111111" stroke-width="1.5"/>
+  <rect x="45" y="17" width="6" height="4" rx="1.5" fill="#FFF1F2" stroke="#111111" stroke-width="1.5"/>
+  <!-- Crisp Rewind / Replay Double Triangles + Curved Arrow -->
+  <polygon points="31,26 19,35 31,44" fill="#FEF08A" stroke="#111111" stroke-width="2.4" stroke-linejoin="round"/>
+  <polygon points="45,26 33,35 45,44" fill="#FFFFFF" stroke="#111111" stroke-width="2.4" stroke-linejoin="round"/>
+  <!-- Confetti Sparkle -->
+  <path d="M52 7L53.5 11L57.5 12.5L53.5 14L52 18L50.5 14L46.5 12.5L50.5 11L52 7Z" fill="#FEF08A" stroke="#111111" stroke-width="1.7"/>
+</svg>

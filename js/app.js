@@ -39,6 +39,63 @@
     { id: 'frost-board', label: '🧊 Frost Crystal', swatch: '#e4f2fe' },
   ];
 
+  const CALENDAR_BG_OPTIONS = [
+    { id: 'aurora-pastel', label: '🌈 Aurora Pastel', swatch: '#ede9fe' },
+    { id: 'sky-clouds', label: '☁️ Sky Clouds', swatch: '#dff0ff' },
+    { id: 'mint-graph', label: '📐 Mint Graph', swatch: '#d1fae5' },
+    { id: 'sunset-peach', label: '🌅 Sunset Peach', swatch: '#ffedd5' },
+    { id: 'butter-linen', label: '🍯 Butter Linen', swatch: '#fef3c7' },
+    { id: 'clean-frost', label: '❄️ Crisp Frost', swatch: '#f8fafc' },
+    { id: 'starlight-navy', label: '🌠 Starlight Night', swatch: '#172033' },
+  ];
+
+  const SCHEDULE_BG_OPTIONS = [
+    { id: 'clean-paper', label: '🗒️ Warm Paper', swatch: '#fffdf7' },
+    { id: 'sky-grid', label: '🧊 Sky Grid', swatch: '#e0f2fe' },
+    { id: 'mint-breeze', label: '🌿 Mint Breeze', swatch: '#dcfce7' },
+    { id: 'lavender-mist', label: '🔮 Lavender Mist', swatch: '#f3e8ff' },
+    { id: 'sunny-cream', label: '☀️ Sunny Cream', swatch: '#fef9c3' },
+    { id: 'peach-blush', label: '🍑 Peach Blush', swatch: '#ffe4e6' },
+    { id: 'galaxy-dark', label: '🌌 Cosmic Dark', swatch: '#1e2433' },
+  ];
+
+  const UNIFORM_THEME_OPTIONS = [
+    { id: 'none', label: '🌈 Multi-Color (Default)', swatch: '#e0f2fe' },
+    { id: 'sky', label: '🌊 Ocean Sky Uniform', swatch: '#bae6fd' },
+    { id: 'lavender', label: '🔮 Dreamy Lavender Uniform', swatch: '#ddd6fe' },
+    { id: 'mint', label: '🌿 Matcha Mint Uniform', swatch: '#a7f3d0' },
+    { id: 'peach', label: '🍑 Coral Peach Uniform', swatch: '#fecdd3' },
+    { id: 'butter', label: '🍋 Warm Honey Uniform', swatch: '#fef08a' },
+    { id: 'mono-cloud', label: '🤍 Studio Ice Uniform', swatch: '#e2e8f0' },
+  ];
+
+  const UNIFORM_THEME_RAMPS = {
+    sky: {
+      BUILD: '#BAE6FD', CONTENT: '#CFFAFE', PEOPLE: '#DBEAFE', MONEY: '#E0F2FE', LIFE: '#D1EEFC', IDEA: '#C7D2FE',
+      accent: '#0284C7',
+    },
+    lavender: {
+      BUILD: '#E9D5FF', CONTENT: '#DDD6FE', PEOPLE: '#EDE9FE', MONEY: '#F3E8FF', LIFE: '#E0E7FF', IDEA: '#F5D0FE',
+      accent: '#7C3AED',
+    },
+    mint: {
+      BUILD: '#A7F3D0', CONTENT: '#BBF7D0', PEOPLE: '#CCFBF1', MONEY: '#D1FAE5', LIFE: '#DCFCE7', IDEA: '#99F6E4',
+      accent: '#059669',
+    },
+    peach: {
+      BUILD: '#FECDD3', CONTENT: '#FED7AA', PEOPLE: '#FFE4E6', MONEY: '#FFEDD5', LIFE: '#FBCFE8', IDEA: '#FECACA',
+      accent: '#E11D48',
+    },
+    butter: {
+      BUILD: '#FEF08A', CONTENT: '#FDE68A', PEOPLE: '#FEF9C3', MONEY: '#FEF3C7', LIFE: '#ECFCCB', IDEA: '#FDE047',
+      accent: '#CA8A04',
+    },
+    'mono-cloud': {
+      BUILD: '#E2E8F0', CONTENT: '#F1F5F9', PEOPLE: '#E5E7EB', MONEY: '#F8FAFC', LIFE: '#EFF6FF', IDEA: '#F3F4F6',
+      accent: '#334155',
+    },
+  };
+
   const AMBIENT_TRACKS = [
     { id: 'off', icon: '🔇', label: 'Off (Quiet)', desc: 'Pause background audio' },
     { id: 'lofi', icon: '☕', label: 'Lofi Chords', desc: 'Dreamy synth & vinyl' },
@@ -80,6 +137,9 @@
       bg: 'glacier',
       table: 'warm-oak',
       board: 'whiteboard',
+      calendarBg: 'aurora-pastel',
+      scheduleBg: 'clean-paper',
+      uniformTheme: 'none',
       season: 'auto',
       autoCorrect: true,
       ambientTrack: 'off',
@@ -257,6 +317,9 @@
     closeSettingsBtn: document.getElementById('closeSettingsBtn'),
     fontOptions: document.getElementById('fontOptions'),
     bgOptions: document.getElementById('bgOptions'),
+    calendarBgOptions: document.getElementById('calendarBgOptions'),
+    scheduleBgOptions: document.getElementById('scheduleBgOptions'),
+    uniformThemeOptions: document.getElementById('uniformThemeOptions'),
     tableOptions: document.getElementById('tableOptions'),
     boardOptions: document.getElementById('boardOptions'),
     openBoardSettingsBtn: document.getElementById('openBoardSettingsBtn'),
@@ -326,12 +389,20 @@
   }
 
   function getCategoryColor(catId) {
+    const uni = state.settings.uniformTheme;
+    if (uni && uni !== 'none' && UNIFORM_THEME_RAMPS[uni]) {
+      return UNIFORM_THEME_RAMPS[uni][catId] || UNIFORM_THEME_RAMPS[uni].BUILD;
+    }
     return state.settings.categoryColors[catId]
       || Engine.DEFAULT_CATEGORY_COLORS[catId]?.hex
       || '#FBCFE8';
   }
 
   function getCategoryAccent(catId) {
+    const uni = state.settings.uniformTheme;
+    if (uni && uni !== 'none' && UNIFORM_THEME_RAMPS[uni]) {
+      return UNIFORM_THEME_RAMPS[uni].accent;
+    }
     return Engine.DEFAULT_CATEGORY_COLORS[catId]?.accent || '#DB2777';
   }
 
@@ -435,6 +506,9 @@
       const validBgs = new Set(BG_OPTIONS.map((b) => b.id));
       const validTables = new Set(TABLE_OPTIONS.map((t) => t.id));
       const validBoards = new Set(BOARD_OPTIONS.map((b) => b.id));
+      const validCalBgs = new Set(CALENDAR_BG_OPTIONS.map((c) => c.id));
+      const validSchedBgs = new Set(SCHEDULE_BG_OPTIONS.map((s) => s.id));
+      const validUniforms = new Set(UNIFORM_THEME_OPTIONS.map((u) => u.id));
       const legacyColors = { BUILD: '#CFE8FF', CONTENT: '#E3D5FF', PEOPLE: '#D4E4FF', MONEY: '#D9F9EC', LIFE: '#D8F6D0', IDEA: '#EAEAF8' };
       const loadedCols = saved.settings.categoryColors || {};
       const migratedCols = { ...defaultColorsMap() };
@@ -448,6 +522,9 @@
         bg: validBgs.has(saved.settings.bg) ? saved.settings.bg : 'glacier',
         table: validTables.has(saved.settings.table) ? saved.settings.table : 'warm-oak',
         board: validBoards.has(saved.settings.board) ? saved.settings.board : 'whiteboard',
+        calendarBg: validCalBgs.has(saved.settings.calendarBg) ? saved.settings.calendarBg : 'aurora-pastel',
+        scheduleBg: validSchedBgs.has(saved.settings.scheduleBg) ? saved.settings.scheduleBg : 'clean-paper',
+        uniformTheme: validUniforms.has(saved.settings.uniformTheme) ? saved.settings.uniformTheme : 'none',
         season: saved.settings.season || 'auto',
         autoCorrect: saved.settings.autoCorrect !== undefined ? Boolean(saved.settings.autoCorrect) : true,
         ambientTrack: saved.settings.ambientTrack || 'off',
@@ -688,6 +765,9 @@
     document.body.dataset.bg = state.settings.bg;
     document.body.dataset.table = state.settings.table || 'warm-oak';
     document.body.dataset.board = state.settings.board || 'whiteboard';
+    document.body.dataset.calendarBg = state.settings.calendarBg || 'aurora-pastel';
+    document.body.dataset.scheduleBg = state.settings.scheduleBg || 'clean-paper';
+    document.body.dataset.uniformTheme = state.settings.uniformTheme || 'none';
     applyAutoCorrect();
     updateAmbientButton();
     if (el.openTableSettingsBtn) {
@@ -2097,6 +2177,68 @@
         if (state.result && state.viewMode === 'mindmap') renderMindmap();
       });
     });
+
+    if (el.calendarBgOptions) {
+      const curCalBg = state.settings.calendarBg || 'aurora-pastel';
+      el.calendarBgOptions.innerHTML = CALENDAR_BG_OPTIONS.map((c) => `
+        <button type="button" class="opt-btn ${curCalBg === c.id ? 'active' : ''}" data-cal-bg-opt="${c.id}">
+          <span class="legend-swatch" style="background:${c.swatch}; width:16px; height:16px;"></span>
+          ${escapeHtml(c.label)}
+        </button>
+      `).join('');
+      el.calendarBgOptions.querySelectorAll('[data-cal-bg-opt]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          AudioFX.playClick();
+          state.settings.calendarBg = btn.dataset.calBgOpt;
+          applyAppearance();
+          saveState();
+          renderSettingsModal();
+        });
+      });
+    }
+
+    if (el.scheduleBgOptions) {
+      const curSchedBg = state.settings.scheduleBg || 'clean-paper';
+      el.scheduleBgOptions.innerHTML = SCHEDULE_BG_OPTIONS.map((s) => `
+        <button type="button" class="opt-btn ${curSchedBg === s.id ? 'active' : ''}" data-sched-bg-opt="${s.id}">
+          <span class="legend-swatch" style="background:${s.swatch}; width:16px; height:16px;"></span>
+          ${escapeHtml(s.label)}
+        </button>
+      `).join('');
+      el.scheduleBgOptions.querySelectorAll('[data-sched-bg-opt]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          AudioFX.playClick();
+          state.settings.scheduleBg = btn.dataset.schedBgOpt;
+          applyAppearance();
+          saveState();
+          renderSettingsModal();
+        });
+      });
+    }
+
+    if (el.uniformThemeOptions) {
+      const curUni = state.settings.uniformTheme || 'none';
+      el.uniformThemeOptions.innerHTML = UNIFORM_THEME_OPTIONS.map((u) => `
+        <button type="button" class="opt-btn ${curUni === u.id ? 'active' : ''}" data-uniform-opt="${u.id}">
+          <span class="legend-swatch" style="background:${u.swatch}; width:16px; height:16px;"></span>
+          ${escapeHtml(u.label)}
+        </button>
+      `).join('');
+      el.uniformThemeOptions.querySelectorAll('[data-uniform-opt]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          AudioFX.playPop();
+          const chosen = UNIFORM_THEME_OPTIONS.find((u) => u.id === btn.dataset.uniformOpt);
+          state.settings.uniformTheme = btn.dataset.uniformOpt;
+          applyAppearance();
+          saveState();
+          renderSettingsModal();
+          renderAll();
+          showToast(btn.dataset.uniformOpt === 'none'
+            ? '🌈 Restored multi-color studio & sticky codes!'
+            : `🎨 Whole dashboard now follows "${chosen?.label || btn.dataset.uniformOpt}"!`);
+        });
+      });
+    }
 
     if (el.tableOptions) {
       el.tableOptions.innerHTML = TABLE_OPTIONS.map((t) => `
@@ -3521,11 +3663,12 @@
     el.resetColorsBtn.addEventListener('click', () => {
       AudioFX.playPop();
       state.settings.categoryColors = defaultColorsMap();
+      state.settings.uniformTheme = 'none';
       applyAppearance();
       saveState();
       renderSettingsModal();
       renderAll();
-      showToast('↺ Restored cool-toned category defaults');
+      showToast('↺ Restored cool-toned multi-color defaults');
     });
 
     el.soundToggleBtn.addEventListener('click', () => {

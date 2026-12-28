@@ -139,7 +139,7 @@
       suggestStrip.classList.remove('hidden');
       suggestStrip.innerHTML = `
         <div class="eco-suggest-row">
-          <span>🪐 <strong>Capsule Link Found (${escapeHtml(kwList)}):</strong> "${escapeHtml(top.capsule.title)}" (${escapeHtml(cd.label)})</span>
+          <span>🔮 <strong>Capsule Link Found (${escapeHtml(kwList)}):</strong> "${escapeHtml(top.capsule.title)}" (${escapeHtml(cd.label)})</span>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button type="button" class="mini-btn" id="capSuggestOpenBtn">🔓 Inspect / Open</button>
             <button type="button" class="mini-btn" id="capSuggestMergeBtn">🔀 Merge Into Brain Dump</button>
@@ -196,7 +196,7 @@
       revealBox.innerHTML = `
         <div class="capsule-reveal-card">
           <div class="capsule-reveal-badge">✨ TIME CAPSULE UNLOCKED! ${firstOpen ? '+15 XP' : ''}</div>
-          <h3>🪐 ${escapeHtml(cap.title)}</h3>
+          <h3>🔮 ${escapeHtml(cap.title)}</h3>
           <p class="capsule-reveal-meta">Sealed ${new Date(cap.createdAt).toLocaleDateString()} • Unlocked for today</p>
           <div class="capsule-reveal-body">${escapeHtml(cap.body).replace(/\n/g, '<br>')}</div>
           ${cap.futureNote ? `<div class="capsule-future-letter"><strong>💌 Note to Future You:</strong><br>${escapeHtml(cap.futureNote)}</div>` : ''}
@@ -238,7 +238,7 @@
         return `
           <article class="eco-item-card capsule-item ${canOpen ? 'ready' : 'locked'}">
             <div class="eco-item-top">
-              <strong>🪐 ${escapeHtml(cap.title)}</strong>
+              <strong>🔮 ${escapeHtml(cap.title)}</strong>
               <span class="eco-countdown-pill" data-cap-countdown="${cap.id}">${cap.opened ? '🔓 OPENED' : cd.label}</span>
             </div>
             <p class="eco-item-sub">${canOpen ? escapeHtml(cap.body.slice(0, 120)) : '🔒 Sealed until ' + new Date(cap.openAt).toLocaleString()}</p>

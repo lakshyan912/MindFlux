@@ -3,7 +3,7 @@
  * - Create or join shared desks via secure crypto room code & invite link (`?room=...`)
  * - Real-time sync across tabs (`BroadcastChannel`) + optional Firebase Realtime DB sync
  * - Shared Brain Dumps, Sticky Notes (edit, upvote, comment, assign owner, toggle done), progress tracker
- * - `"🤝 FLUX TOGETHER"` synthesizes every member's input into organized notes, mind map & team project plan
+ * - `"🧩 FLUX TOGETHER"` synthesizes every member's input into organized notes, mind map & team project plan
  */
 (function (global) {
   'use strict';
@@ -168,7 +168,7 @@
       planOutputEl.innerHTML = `
         <div class="together-plan-card">
           <div class="eco-item-top">
-            <strong>🤝 FLUX TOGETHER — TEAM SYNTHESIS</strong>
+            <strong>🧩 FLUX TOGETHER — TEAM SYNTHESIS</strong>
             <button type="button" class="btn btn-lime btn-xs" id="togetherLoadMainBtn">⚡ Load Into Main Mindmap &amp; Board</button>
           </div>
           <p class="eco-item-sub">${escapeHtml(plan.summary)}</p>

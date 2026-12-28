@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="calHdr" x1="10" y1="12" x2="54" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FB7185"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#FACC15"/>
+    </linearGradient>
+    <linearGradient id="calBody" x1="10" y1="24" x2="54" y2="55" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF9C3"/>
+      <stop offset="100%" stop-color="#E0F2FE"/>
+    </linearGradient>
+  </defs>
+  <!-- Calendar Card -->
+  <rect x="9" y="13" width="46" height="42" rx="10" fill="url(#calBody)" stroke="#111111" stroke-width="3"/>
+  <!-- Colorful Ribbon Header -->
+  <path d="M9 23C9 17.48 13.48 13 19 13H45C50.52 13 55 17.48 55 23V26H9V23Z" fill="url(#calHdr)" stroke="#111111" stroke-width="3"/>
+  <!-- Spiral Rings -->
+  <rect x="19" y="7" width="6" height="11" rx="3" fill="#D9FF42" stroke="#111111" stroke-width="2.4"/>
+  <rect x="39" y="7" width="6" height="11" rx="3" fill="#D9FF42" stroke="#111111" stroke-width="2.4"/>
+  <!-- Day Grid Tiles + Star Sticker -->
+  <rect x="15" y="31" width="9" height="8" rx="2.2" fill="#BAE6FD" stroke="#111111" stroke-width="1.8"/>
+  <rect x="27.5" y="31" width="9" height="8" rx="2.2" fill="#D9FF42" stroke="#111111" stroke-width="1.8"/>
+  <rect x="40" y="31" width="9" height="8" rx="2.2" fill="#E9D5FF" stroke="#111111" stroke-width="1.8"/>
+  <rect x="15" y="42" width="9" height="8" rx="2.2" fill="#BBF7D0" stroke="#111111" stroke-width="1.8"/>
+  <!-- Star quest sticker -->
+  <path d="M38.5 39.5L40.4 43.3L44.6 43.9L41.5 46.9L42.3 51L38.5 49L34.7 51L35.5 46.9L32.4 43.9L36.6 43.3L38.5 39.5Z" fill="#FACC15" stroke="#111111" stroke-width="1.8" stroke-linejoin="round"/>
+</svg>

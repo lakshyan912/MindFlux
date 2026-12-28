@@ -36,6 +36,31 @@
     return dateKeyFromDate(dt);
   }
 
+  function seasonMetaForMonth(monthIdx) {
+    if (monthIdx === 11 || monthIdx <= 1) {
+      return {
+        label: '❄️ Winter Quest',
+        grad: 'linear-gradient(135deg, #DBEAFE 0%, #E0E7FF 52%, #FCE7F3 100%)',
+      };
+    }
+    if (monthIdx <= 4) {
+      return {
+        label: '🌸 Spring Bloom',
+        grad: 'linear-gradient(135deg, #D1FAE5 0%, #FCE7F3 55%, #FEF9C3 100%)',
+      };
+    }
+    if (monthIdx <= 7) {
+      return {
+        label: '☀️ Summer Adventure',
+        grad: 'linear-gradient(135deg, #FEF08A 0%, #BAE6FD 55%, #FED7AA 100%)',
+      };
+    }
+    return {
+      label: '🍂 Autumn Focus',
+      grad: 'linear-gradient(135deg, #FFEDD5 0%, #FEF3C7 52%, #E9D5FF 100%)',
+    };
+  }
+
   function formatPrettyDate(key) {
     const [y, m, d] = (key || todayKey()).split('-').map(Number);
     const dt = new Date(y, (m || 1) - 1, d || 1);
@@ -75,6 +100,10 @@
 
     // Inline Expandable Calendar Panel elements (next to Idea Playground)
     const heroPanelEl = document.getElementById('heroCalendarPanel');
+    const heroBannerEl = document.getElementById('heroCalBanner');
+    const heroSeasonBadgeEl = document.getElementById('heroCalSeasonBadge');
+    const heroProgressFillEl = document.getElementById('heroCalProgressFill');
+    const heroProgressBadgeEl = document.getElementById('heroCalProgressBadge');
     const heroMonthLabelEl = document.getElementById('heroCalMonthLabel');
     const heroCountPillEl = document.getElementById('heroCalCountPill');
     const heroGridEl = document.getElementById('heroCalMonthGrid');
@@ -195,8 +224,16 @@
 
       targetLabelEl.textContent = firstOfMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 
-      const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-      let html = weekdays.map((w) => `<div class="cal-weekday">${w}</div>`).join('');
+      const weekdays = [
+        { label: 'Sun', wknd: true },
+        { label: 'Mon', wknd: false },
+        { label: 'Tue', wknd: false },
+        { label: 'Wed', wknd: false },
+        { label: 'Thu', wknd: false },
+        { label: 'Fri', wknd: false },
+        { label: 'Sat', wknd: true },
+      ];
+      let html = weekdays.map((w) => `<div class="cal-weekday ${w.wknd ? 'is-weekend' : ''}">${w.label}</div>`).join('');
 
       for (let blank = 0; blank < startWeekday; blank += 1) {
         html += `<div class="cal-day-cell is-blank ${compactView ? 'is-compact' : ''}"></div>`;
@@ -205,21 +242,38 @@
       const maxChips = compactView ? 1 : 3;
       for (let d = 1; d <= daysInMonth; d += 1) {
         const key = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const weekdayIdx = new Date(viewYear, viewMonth, d).getDay();
+        const isWeekend = weekdayIdx === 0 || weekdayIdx === 6;
         const dayItems = items
           .filter((it) => it.dateKey === key)
           .sort((a, b) => Number(a.done) - Number(b.done) || importanceMeta(b.importance).rank - importanceMeta(a.importance).rank);
-        const topEmoji = dayItems[0]?.emoji || '';
+        const topItem = dayItems[0] || null;
+        const topEmoji = topItem?.emoji || '';
         const isToday = key === tk;
         const isSelected = key === selectedDateKey;
+        const openDayCount = dayItems.filter((it) => !it.done).length;
+        const allDoneDay = dayItems.length > 0 && openDayCount === 0;
+
+        const emojiSet = [];
+        dayItems.forEach((it) => {
+          if (it.emoji && !emojiSet.includes(it.emoji) && emojiSet.length < 2) {
+            emojiSet.push(it.emoji);
+          }
+        });
+
+        const cellTintStyle = topItem && !isToday
+          ? `--cell-tint:${escapeHtml(topItem.bgHex)}; --cell-accent:${escapeHtml(topItem.accentHex)};`
+          : '';
+
         const countTag = compactView && dayItems.length
-          ? `<span class="hero-day-dots">${dayItems.slice(0, 3).map((it) => `<i style="background:${escapeHtml(it.accentHex)};"></i>`).join('')}${dayItems.length > 1 ? `<b>${dayItems.length}</b>` : ''}</span>`
+          ? `<div class="hero-day-badges">${emojiSet.map((em) => `<span class="hero-day-emoji">${escapeHtml(em)}</span>`).join('')}<span class="cal-day-count-pill" style="background:${escapeHtml(topItem?.accentHex || '#2563eb')};">${allDoneDay ? '✓' : dayItems.length}</span></div>`
           : '';
 
         html += `
-          <button type="button" class="cal-day-cell ${compactView ? 'is-compact' : ''} ${isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''} ${dayItems.length ? 'has-items' : ''}" data-cal-day="${key}">
+          <button type="button" class="cal-day-cell ${compactView ? 'is-compact' : ''} ${isWeekend ? 'is-weekend' : ''} ${isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''} ${dayItems.length ? 'has-items' : ''} ${allDoneDay ? 'is-all-done' : ''}" data-cal-day="${key}" style="${cellTintStyle}">
             <div class="cal-cell-head">
               <span class="cal-cell-num">${d}</span>
-              <span class="cal-cell-emoji">${topEmoji ? escapeHtml(topEmoji) : (isToday ? '☀️' : '')}</span>
+              <span class="cal-cell-emoji">${isToday ? '☀️' : (!compactView && topEmoji ? escapeHtml(topEmoji) : (allDoneDay ? '✅' : ''))}</span>
             </div>
             ${countTag}
             <div class="cal-cell-pills">
@@ -228,7 +282,7 @@
                   ${it.importance === 'high' ? '🔥' : (it.importance === 'medium' ? '🎯' : '📌')} ${escapeHtml(it.title.slice(0, compactView ? 10 : 14))}
                 </span>
               `).join('')}
-              ${dayItems.length > maxChips ? `<span class="cal-more-tag">+${dayItems.length - maxChips}</span>` : ''}
+              ${dayItems.length > maxChips ? `<span class="cal-more-tag">+${dayItems.length - maxChips} more</span>` : ''}
             </div>
           </button>
         `;
@@ -259,8 +313,13 @@
               <strong>${escapeHtml(dtLabel)} (${escapeHtml(selectedDateKey)})</strong>
               <span class="badge-brutal">${dayItems.length} ${dayItems.length === 1 ? 'item' : 'items'}</span>
             </div>
+            <button type="button" class="mini-btn cal-compact-expand-btn" id="${prefix}CompactExpandBtn">✨ Plan Day ↗</button>
           </div>
         `;
+        document.getElementById(`${prefix}CompactExpandBtn`)?.addEventListener('click', () => {
+          if (global.MindfluxAudio) global.MindfluxAudio.playPop();
+          setExpanded(true);
+        });
         return;
       }
       const filterBar = compactView ? '' : `
@@ -381,10 +440,16 @@
     }
 
     function renderHeroCalendar(items) {
-      if (heroCountPillEl) {
-        const open = items.filter((x) => !x.done).length;
-        heroCountPillEl.textContent = `${open} PLANNED`;
-      }
+      const season = seasonMetaForMonth(viewMonth);
+      if (heroSeasonBadgeEl) heroSeasonBadgeEl.textContent = season.label;
+      if (heroBannerEl) heroBannerEl.style.setProperty('--cal-season-grad', season.grad);
+      const total = items.length;
+      const doneCount = items.filter((x) => x.done).length;
+      const open = total - doneCount;
+      const pct = total ? Math.round((doneCount / total) * 100) : 0;
+      if (heroCountPillEl) heroCountPillEl.textContent = `${open} PLANNED`;
+      if (heroProgressFillEl) heroProgressFillEl.style.width = `${pct}%`;
+      if (heroProgressBadgeEl) heroProgressBadgeEl.textContent = `🏁 ${doneCount}/${total} DONE`;
       renderMonthGridInto(heroGridEl, heroMonthLabelEl, items, !calendarExpanded);
       renderDayInspectorInto(heroDayPanelEl, items, !calendarExpanded, 'heroCal');
     }
@@ -469,7 +534,7 @@
     const handleAutoPlanClick = () => {
       const n = autoScheduleAll();
       if (global.MindfluxAudio) global.MindfluxAudio.playVictory();
-      if (global.MindfluxAppBridge) global.MindfluxAppBridge.showToast(`✨ Scheduled ${n} item(s) across calendar dates!`);
+      if (global.MindfluxAppBridge) global.MindfluxAppBridge.showToast(`🗓️ Scheduled ${n} item(s) across calendar dates!`);
     };
 
     agendaAutoPlanBtn?.addEventListener('click', handleAutoPlanClick);

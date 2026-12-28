@@ -322,9 +322,9 @@
       suggestToastHost.classList.remove('hidden');
       suggestToastHost.innerHTML = `
         <div class="eco-suggest-row vault-suggest">
-          <span>🏆 <strong>Nice finish!</strong> Save "<em>${escapeHtml(clean.slice(0, 60))}</em>" into your <strong>Flux Vault</strong> portfolio?</span>
+          <span>💎 <strong>Nice finish!</strong> Save "<em>${escapeHtml(clean.slice(0, 60))}</em>" into your <strong>Flux Vault</strong> portfolio?</span>
           <div style="display:flex; gap:6px;">
-            <button type="button" class="btn btn-yellow btn-xs" id="vaultSuggestSaveBtn">🏆 Archive in Vault (+20 XP)</button>
+            <button type="button" class="btn btn-yellow btn-xs" id="vaultSuggestSaveBtn">💎 Archive in Vault (+20 XP)</button>
             <button type="button" class="mini-btn" id="vaultSuggestDismissBtn">✕</button>
           </div>
         </div>

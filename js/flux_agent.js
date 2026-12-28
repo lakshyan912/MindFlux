@@ -519,27 +519,27 @@
       // 5. UI / Room / Breathe / Ecosystem commands
       if (/\b(time\s*capsule|flux\s*capsule|capsule)\b/i.test(lower)) {
         if (bridge) bridge.openModal('capsule');
-        return { text: '🪐 Opening **Flux Capsule** so you can seal or unlock ideas for the future!' };
+        return { text: '🔮 Opening **Flux Capsule** so you can seal or unlock ideas for the future!' };
       }
       if (/\b(vault|trophy|portfolio|certificate|achiev)\b/i.test(lower)) {
         if (bridge) bridge.openModal('vault');
-        return { text: '🏆 Opening **Flux Vault** — your achievement portfolio & PDF exporter!' };
+        return { text: '💎 Opening **Flux Vault** — your achievement portfolio & PDF exporter!' };
       }
       if (/\b(together|collaborat|shared\s*desk|invite\s*friend|teammate)\b/i.test(lower)) {
         if (bridge) bridge.openModal('together');
-        return { text: '🤝 Opening **Flux Together** — your live collaborative desk!' };
+        return { text: '🧩 Opening **Flux Together** — your live collaborative desk!' };
       }
       if (/\b(replay|wrapped|recap|this\s*week|monthly\s*recap)\b/i.test(lower)) {
         if (bridge) bridge.openModal('replay');
-        return { text: '✨ Launching **Flux Replay** — your swipeable creative wrapped recap!' };
+        return { text: '🎞️ Launching **Flux Replay** — your swipeable creative wrapped recap!' };
       }
       if (/\b(snap|camera|scan\s*(?:photo|notes|board)|take\s*a?\s*photo)\b/i.test(lower)) {
         if (bridge) bridge.openModal('snap');
-        return { text: '📸 Opening **Snap & Flux** — snap a whiteboard, page, or sketch!' };
+        return { text: '🪄 Opening **Snap & Flux** — snap a whiteboard, page, or sketch!' };
       }
       if (/\b(calendar|schedule|this\s*week|today\s*plan)\b/i.test(lower)) {
         if (bridge) bridge.openModal('calendar');
-        return { text: '📅 Opening **Flux Calendar** so you can inspect and organize all dates & projects!' };
+        return { text: '🗓️ Opening **Flux Calendar** so you can inspect and organize all dates & projects!' };
       }
       if (/\b(meditate|breathe|breathing|calm down|stressed|anxious)\b/i.test(lower)) {
         if (bridge) bridge.openModal('breathe');

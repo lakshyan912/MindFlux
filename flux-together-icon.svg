@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="puzLeft" x1="8" y1="14" x2="36" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6EE7B7"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="puzRight" x1="28" y1="14" x2="56" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BAE6FD"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+  </defs>
+  <!-- Left Puzzle Tile -->
+  <path d="M10 18C10 14.7 12.7 12 16 12H31V24C34.5 24 36.5 27 36.5 30C36.5 33 34.5 36 31 36V50H16C12.7 50 10 47.3 10 44V18Z" fill="url(#puzLeft)" stroke="#111111" stroke-width="2.8" stroke-linejoin="round"/>
+  <!-- Right Interlocking Puzzle Tile -->
+  <path d="M31 12H48C51.3 12 54 14.7 54 18V44C54 47.3 51.3 50 48 50H31V36C34.5 36 36.5 33 36.5 30C36.5 27 34.5 24 31 24V12Z" fill="url(#puzRight)" stroke="#111111" stroke-width="2.8" stroke-linejoin="round"/>
+  <!-- Friendly spark faces/icons on tiles -->
+  <circle cx="20.5" cy="27" r="3.5" fill="#FEF08A" stroke="#111111" stroke-width="2"/>
+  <path d="M15.5 39C16.5 35.5 24.5 35.5 25.5 39" stroke="#111111" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="44" cy="27" r="3.5" fill="#FDE047" stroke="#111111" stroke-width="2"/>
+  <path d="M39 39C40 35.5 48 35.5 49 39" stroke="#111111" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Connection Spark on top -->
+  <path d="M32 4L33.6 8.2L37.8 9.8L33.6 11.4L32 15.6L30.4 11.4L26.2 9.8L30.4 8.2L32 4Z" fill="#FDE047" stroke="#111111" stroke-width="1.8"/>
+</svg>
