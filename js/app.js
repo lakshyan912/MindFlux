@@ -4566,6 +4566,17 @@
       if (!activeCloudAuth) return Promise.resolve({ ok: false });
       return queueCloudSyncRun('push');
     },
+    onNoFirebaseAuth(sess) {
+      if (activeCloudAuth) return;
+      const email = sess?.email || '';
+      if (!email) {
+        updateCloudSyncBadge('💾 LOCAL', 'Sign in to sync your desk across devices', 'local');
+      } else if (sess?.provider === 'guest' || email.endsWith('@mindflux.local')) {
+        updateCloudSyncBadge('💾 GUEST LOCAL', 'Guest saves in this browser only — Sign in with Google/Email for cross-device sync', 'local');
+      } else {
+        updateCloudSyncBadge('💾 ACCOUNT LOCAL', `Saved locally for ${email} — Sign in with Google or Password to sync across devices`, 'local');
+      }
+    },
   };
 
   function reloadWorkspaceForAccountChange() {
@@ -4598,11 +4609,14 @@
     setupCloudModal();
     applyAutoCorrect();
 
-    let lastSessionEmail = window.MindfluxCloud?.getActiveAccountEmail?.() || '';
+    const bootSession = window.MindfluxAuthHome?.loadSession?.() || null;
+    let lastSessionEmail = window.MindfluxCloud?.getActiveAccountEmail?.() || bootSession?.email || '';
     if (!lastSessionEmail) {
       updateCloudSyncBadge('💾 LOCAL', 'Sign in to save & sync across devices', 'local');
-    } else {
+    } else if (bootSession?.uid || String(bootSession?.provider || '').startsWith('firebase')) {
       updateCloudSyncBadge('☁️ CONNECTING...', `Connecting cloud sync for ${lastSessionEmail}`, 'syncing');
+    } else {
+      window.MindfluxSync?.onNoFirebaseAuth?.(bootSession || { email: lastSessionEmail });
     }
 
     let capMatchTimer = null;
@@ -4631,10 +4645,10 @@
           if (!nextEmail) {
             window.MindfluxSync?.onSignedOut?.();
           } else if (!activeCloudAuth || activeCloudAuth.email !== nextEmail) {
-            if (session?.uid) {
+            if (session?.uid || String(session?.provider || '').startsWith('firebase')) {
               updateCloudSyncBadge('☁️ CONNECTING...', `Connecting cloud sync for ${nextEmail}`, 'syncing');
             } else {
-              updateCloudSyncBadge('💾 ACCOUNT LOCAL', `Saved to ${nextEmail} on this browser — sign in with Google/Firebase Email to sync across devices`, 'local');
+              window.MindfluxSync?.onNoFirebaseAuth?.(session);
             }
           }
         }

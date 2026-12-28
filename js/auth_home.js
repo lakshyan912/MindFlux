@@ -504,6 +504,8 @@
                   });
                 } catch (_) {}
               }
+            } else if (!fbUser && global.MindfluxSync?.onNoFirebaseAuth) {
+              global.MindfluxSync.onNoFirebaseAuth(session);
             }
           });
         } catch (_) {}
