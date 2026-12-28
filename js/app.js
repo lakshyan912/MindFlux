@@ -3892,7 +3892,7 @@
   const ONBOARDING_DEMO_PROMPT = [
     '🌱 LOW PRIORITY → Sticky Note: Feed puppy & organize desk',
     '⭐ MEDIUM PRIORITY → Big Note: Build science volcano poster Friday',
-    '🔥 HIGH PRIORITY → Hero Board: Finish math workbook pages at 5pm',
+    '🔥 HIGH PRIORITY → Mega Board: Finish math workbook pages at 5pm',
   ].join('\n');
 
   let demoTypingTimer = null;
@@ -4011,7 +4011,7 @@
       emoji: '⚡',
       accent: '#D9FF42',
       title: 'Turn Big Ideas Into Fun Quests!',
-      summary: 'Mindflux sorts your ideas by how urgent they are: Low Priority becomes a Sticky Note, Medium Priority becomes a Big Note, and High Priority lands on your Hero Quest Board!',
+      summary: 'Mindflux sorts your ideas by how urgent they are: Low Priority becomes a Sticky Note, Medium Priority becomes a Big Note, and High Priority lands on your Mega Quest Board!',
       highlights: [],
     },
     {
@@ -4147,7 +4147,7 @@
         catId: 'BUILD',
       },
       {
-        label: '🎬 DEMO 3/3 · 🔥 HIGH PRIORITY → HERO BOARD',
+        label: '🎬 DEMO 3/3 · 🔥 HIGH PRIORITY → MEGA BOARD',
         text: '🔥 HIGH PRIORITY: Finish math workbook pages at 5pm',
         mode: 'board',
         title: 'Finish math workbook pages at 5pm',

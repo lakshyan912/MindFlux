@@ -1,6 +1,6 @@
 /**
  * MINDFLUX CALENDAR & TODAY / THIS WEEK SCHEDULE ORGANIZER
- * - Organizes Sticky Notes, Big Notes, Hero Board Missions & Reminders across dates
+ * - Organizes Sticky Notes, Big Notes, Mega Board Missions & Reminders across dates
  * - Clearly differentiates every card by Category Pastel + Bold Accent + Importance Level
  * - Powers both the compact Today / This Week panel beside the Playground and the full interactive Calendar tab
  * - Purely built into MindFlux (zero Google Calendar or Apple Calendar integrations)
