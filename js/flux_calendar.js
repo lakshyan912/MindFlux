@@ -66,7 +66,14 @@
     const todayMonthBtn = document.getElementById('calTodayBtn');
     const autoScheduleBtn = document.getElementById('calAutoScheduleBtn');
 
-    // Inline Expandable Calendar Panel elements (replacing MY SCHEDULE)
+    // My Schedule panel elements (above Stickies & Big Notes)
+    const agendaListEl = document.getElementById('todayWeekList');
+    const agendaTitleEl = document.getElementById('todayWeekSummary');
+    const agendaModeBtns = document.querySelectorAll('[data-agenda-mode]');
+    const agendaCalBtn = document.getElementById('openFullCalendarBtn');
+    const agendaAutoPlanBtn = document.getElementById('agendaAutoPlanBtn');
+
+    // Inline Expandable Calendar Panel elements (next to Idea Playground)
     const heroPanelEl = document.getElementById('heroCalendarPanel');
     const heroMonthLabelEl = document.getElementById('heroCalMonthLabel');
     const heroCountPillEl = document.getElementById('heroCalCountPill');
@@ -85,6 +92,7 @@
     let viewMonth = new Date().getMonth(); // 0..11
     let selectedDateKey = todayKey();
     let calendarExpanded = false;
+    let agendaMode = 'today'; // 'today' | 'week'
     let filterImp = 'ALL';
 
     function getItems() {
@@ -96,6 +104,73 @@
       const changed = adapter.autoScheduleAllWork(todayKey(), addDaysKey);
       renderAll();
       return changed;
+    }
+
+    function renderCompactAgenda(items) {
+      if (!agendaListEl) return;
+      const all = items || getItems();
+      const tk = todayKey();
+      const weekEnd = addDaysKey(tk, 6);
+
+      const list = all.filter((it) => {
+        const d = it.dateKey || tk;
+        if (agendaMode === 'today') return d === tk;
+        return d >= tk && d <= weekEnd;
+      }).sort((a, b) => Number(a.done) - Number(b.done) || importanceMeta(b.importance).rank - importanceMeta(a.importance).rank || (a.dateKey || '').localeCompare(b.dateKey || ''));
+
+      const openCount = list.filter((x) => !x.done).length;
+      if (agendaTitleEl) {
+        agendaTitleEl.textContent = agendaMode === 'today'
+          ? `☀️ ${openCount} open for Today`
+          : `🗓️ ${openCount} across Next 7 Days`;
+      }
+
+      if (!list.length) {
+        agendaListEl.innerHTML = `
+          <div class="agenda-empty-fun">
+            <div style="font-size:1.5rem;">🌈</div>
+            <strong>${agendaMode === 'today' ? 'Today’s schedule is open!' : 'Week schedule is clear!'}</strong>
+            <span>Tap <strong>✨ AUTO-PLAN</strong> or add stickies/missions to fill your schedule.</span>
+          </div>
+        `;
+        return;
+      }
+
+      agendaListEl.innerHTML = list.slice(0, 7).map((it) => {
+        const imp = importanceMeta(it.importance);
+        return `
+          <article class="agenda-task-row ${it.done ? 'is-done' : ''}" style="background:${escapeHtml(it.bgHex)}; border-left:6px solid ${escapeHtml(it.accentHex)};">
+            <button type="button" class="mini-btn agenda-check" data-sched-toggle="${escapeHtml(it.kind)}:${escapeHtml(it.id)}" title="Toggle complete">${it.done ? '✓' : '○'}</button>
+            <div class="agenda-task-main">
+              <div class="agenda-task-title">${escapeHtml(it.emoji)} ${escapeHtml(it.title)}</div>
+              <div class="agenda-task-meta">
+                <span class="agenda-imp-pill" style="background:${imp.bg}; color:${imp.color}; border-color:${imp.color};">${imp.label}</span>
+                <span class="agenda-cat-pill" style="border-color:${escapeHtml(it.accentHex)};">${escapeHtml(it.catLabel)}</span>
+                <span class="agenda-date-chip">${escapeHtml(formatPrettyDate(it.dateKey))}</span>
+              </div>
+            </div>
+            <button type="button" class="mini-btn" data-sched-nextday="${escapeHtml(it.kind)}:${escapeHtml(it.id)}" title="Move to next day">➡️ +1d</button>
+          </article>
+        `;
+      }).join('');
+
+      agendaListEl.querySelectorAll('[data-sched-toggle]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const [kind, id] = b.dataset.schedToggle.split(':');
+          adapter.toggleItemDone(kind, id);
+          renderAll();
+        });
+      });
+
+      agendaListEl.querySelectorAll('[data-sched-nextday]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const [kind, id] = b.dataset.schedNextday.split(':');
+          const curItem = all.find((x) => x.kind === kind && x.id === id);
+          const nextKey = addDaysKey(curItem?.dateKey || tk, 1);
+          adapter.setItemSchedule(kind, id, nextKey, curItem?.importance);
+          renderAll();
+        });
+      });
     }
 
     function syncExpandedChrome() {
@@ -170,12 +245,24 @@
 
     function renderDayInspectorInto(containerEl, items, compactView, prefix) {
       if (!containerEl) return;
+      const dtLabel = formatPrettyDate(selectedDateKey);
       const dayItems = items
         .filter((it) => it.dateKey === selectedDateKey)
         .filter((it) => (compactView ? true : (filterImp === 'ALL' || it.importance === filterImp)))
         .sort((a, b) => Number(a.done) - Number(b.done) || importanceMeta(b.importance).rank - importanceMeta(a.importance).rank);
 
-      const dtLabel = formatPrettyDate(selectedDateKey);
+      if (compactView) {
+        containerEl.innerHTML = `
+          <div class="cal-inspector-head cal-compact-summary">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="step-stamp">SELECTED DAY</span>
+              <strong>${escapeHtml(dtLabel)} (${escapeHtml(selectedDateKey)})</strong>
+              <span class="badge-brutal">${dayItems.length} ${dayItems.length === 1 ? 'item' : 'items'}</span>
+            </div>
+          </div>
+        `;
+        return;
+      }
       const filterBar = compactView ? '' : `
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="mini-btn ${filterImp === 'ALL' ? 'active' : ''}" data-cal-imp="ALL">All</button>
@@ -338,6 +425,7 @@
       syncExpandedChrome();
       const items = getItems();
       if (navCountEl) navCountEl.textContent = String(items.length);
+      renderCompactAgenda(items);
       renderHeroCalendar(items);
       renderFullCalendar(items);
     }
@@ -357,7 +445,19 @@
       if (modal) modal.classList.add('hidden');
     }
 
+    agendaModeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        agendaMode = btn.dataset.agendaMode || 'today';
+        agendaModeBtns.forEach((b) => b.classList.toggle('active', b === btn));
+        renderCompactAgenda();
+      });
+    });
+
     openBtns.forEach((btn) => btn.addEventListener('click', openModal));
+    agendaCalBtn?.addEventListener('click', () => {
+      if (global.MindfluxAudio) global.MindfluxAudio.playPop();
+      setExpanded(true);
+    });
     closeBtn?.addEventListener('click', closeModal);
     modal?.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 
@@ -372,6 +472,7 @@
       if (global.MindfluxAppBridge) global.MindfluxAppBridge.showToast(`✨ Scheduled ${n} item(s) across calendar dates!`);
     };
 
+    agendaAutoPlanBtn?.addEventListener('click', handleAutoPlanClick);
     heroAutoPlanBtn?.addEventListener('click', handleAutoPlanClick);
     autoScheduleBtn?.addEventListener('click', handleAutoPlanClick);
     heroPrevBtn?.addEventListener('click', () => stepMonth(-1));

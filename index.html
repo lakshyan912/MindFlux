@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=IBM+Plex+Mono:wght@500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261227e" />
+  <link rel="stylesheet" href="styles.css?v=20261227f" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -200,11 +200,8 @@
       <button id="breatheBtn" class="btn btn-pastel-ice btn-sm" type="button" title="Guided 4-4-4 breathing to meditate your mind">
         🧘 MEDITATE MIND
       </button>
-      <button id="twistBtn" class="btn btn-pastel-ice btn-sm" type="button" title="Roll a surprise idea twist">
-        🎰 SURPRISE TWIST
-      </button>
-      <button id="coffeeBtn" class="btn btn-pastel-mint btn-sm" type="button" title="Take a Juice Box Sip for +2 XP!">
-        🧃 <span id="sipCount">0</span>
+      <button id="twistBtn" class="btn btn-pastel-ice btn-sm" type="button" title="Roll a surprise idea twist (+1 XP, max 5/day)">
+        🎰 SURPRISE TWIST (5/5)
       </button>
       <button id="ambientBtn" class="btn btn-cream btn-sm" type="button" title="Open Lofi, Fire Noise, White Noise &amp; Relaxing Sounds">
         🎧 LOFI &amp; SOUNDS ▾
@@ -341,10 +338,30 @@
     </aside>
     </div>
 
-    <!-- SIDE-BY-SIDE TABLE + MASSIVE EXPANDABLE BOARD -->
+    <!-- SIDE-BY-SIDE LEFT COLUMN (SCHEDULE + STICKIES/BIG NOTES BELOW) + MASSIVE EXPANDABLE BOARD -->
     <div class="desk-and-board-shell">
-      <!-- STICKY NOTES ON CUSTOMIZABLE DESK TABLE -->
-      <section id="notesGroupSection" class="notes-group-panel card-brutal" aria-label="My Sticky Desk Table">
+      <div class="desk-left-column">
+        <!-- MY SCHEDULE (TODAY / THIS WEEK) WHERE BIG & STICKY NOTES USED TO START -->
+        <aside id="todayWeekPanel" class="agenda-panel card-brutal" aria-label="Today and This Week Schedule">
+          <div class="agenda-head">
+            <div>
+              <span class="step-stamp">MY SCHEDULE</span>
+              <div id="todayWeekSummary" class="agenda-subline">☀️ 0 open for Today</div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button id="agendaAutoPlanBtn" class="btn btn-yellow btn-xs" type="button" title="Auto-spread unscheduled tasks across upcoming dates">✨ AUTO-PLAN</button>
+              <button id="openFullCalendarBtn" class="btn btn-pastel-ice btn-xs" type="button">📅 EXPAND CAL</button>
+            </div>
+          </div>
+          <div class="agenda-toggle-bar">
+            <button type="button" class="mini-btn active" data-agenda-mode="today">☀️ TODAY</button>
+            <button type="button" class="mini-btn" data-agenda-mode="week">🗓️ THIS WEEK</button>
+          </div>
+          <div id="todayWeekList" class="agenda-list"></div>
+        </aside>
+
+        <!-- STICKY NOTES & BIG NOTES DIRECTLY BELOW SCHEDULE -->
+        <section id="notesGroupSection" class="notes-group-panel card-brutal" aria-label="My Sticky Desk Table">
         <div class="notes-group-header">
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <span class="step-stamp">MY DESK TABLE</span>
@@ -405,6 +422,7 @@
           </div>
         </div>
       </section>
+      </div><!-- end .desk-left-column -->
 
       <!-- MASSIVE EXPANDABLE BOARD & DIAGRAMS COLUMN -->
       <section id="boardWorkspacePane" class="board-workspace-pane" aria-label="Board and Diagrams Workspace">
@@ -1234,17 +1252,17 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/autocorrect.js"></script>
-  <script src="js/synthesizer.js?v=20261227e"></script>
-  <script src="js/auth_config.js?v=20261227e"></script>
-  <script src="js/cloud_bridge.js?v=20261227e"></script>
+  <script src="js/synthesizer.js?v=20261227f"></script>
+  <script src="js/auth_config.js?v=20261227f"></script>
+  <script src="js/cloud_bridge.js?v=20261227f"></script>
   <script src="js/flux_capsule.js"></script>
   <script src="js/flux_vault.js"></script>
   <script src="js/flux_together.js"></script>
   <script src="js/flux_replay.js"></script>
   <script src="js/snap_flux.js"></script>
-  <script src="js/flux_calendar.js?v=20261227e"></script>
-  <script src="js/auth_home.js?v=20261227e"></script>
-  <script src="js/app.js?v=20261227e"></script>
+  <script src="js/flux_calendar.js?v=20261227f"></script>
+  <script src="js/auth_home.js?v=20261227f"></script>
+  <script src="js/app.js?v=20261227f"></script>
   <script src="js/flux_agent.js"></script>
 </body>
 </html>

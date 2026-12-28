@@ -59,13 +59,6 @@
     { id: 'off', label: '🚫 Off' },
   ];
 
-  const SIP_QUIPS = [
-    '🧃 Juice box power-up! Pick one fun mission and go!',
-    '🧃 Slurp! Hydration +10 brainpower activated!',
-    '🧃 Refreshing! Sticky notes are cheering for you!',
-    '🧃 Cool break complete — ready to level up!',
-  ];
-
   function defaultColorsMap() {
     const map = {};
     Object.entries(Engine.DEFAULT_CATEGORY_COLORS).forEach(([k, v]) => {
@@ -84,8 +77,8 @@
   const state = {
     rawText: '',
     pressCount: 0,
-    sips: 0,
     xp: 0,
+    twistDaily: { dateKey: '', count: 0 },
     moodIdx: 0,
     flashcardIdx: 0,
     flashcardFlipped: false,
@@ -165,8 +158,6 @@
     breatheOrb: document.getElementById('breatheOrb'),
     breatheIcon: document.getElementById('breatheIcon'),
     breatheLabel: document.getElementById('breatheLabel'),
-    coffeeBtn: document.getElementById('coffeeBtn'),
-    sipCount: document.getElementById('sipCount'),
     ambientBtn: document.getElementById('ambientBtn'),
     ambientModal: document.getElementById('ambientModal'),
     closeAmbientBtn: document.getElementById('closeAmbientBtn'),
@@ -353,8 +344,8 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         rawText: state.rawText,
         pressCount: state.pressCount,
-        sips: state.sips,
         xp: state.xp,
+        twistDaily: state.twistDaily,
         soundEnabled: state.soundEnabled,
         viewMode: state.viewMode,
         activeTheme: state.activeTheme,
@@ -376,8 +367,13 @@
       const saved = JSON.parse(raw);
       state.rawText = saved.rawText || '';
       state.pressCount = Number(saved.pressCount) || 0;
-      state.sips = Number(saved.sips) || 0;
       state.xp = Number(saved.xp) || 0;
+      if (saved.twistDaily && typeof saved.twistDaily === 'object') {
+        state.twistDaily = {
+          dateKey: String(saved.twistDaily.dateKey || ''),
+          count: Math.max(0, Number(saved.twistDaily.count) || 0),
+        };
+      }
       state.soundEnabled = saved.soundEnabled !== undefined ? Boolean(saved.soundEnabled) : true;
       state.viewMode = saved.viewMode === 'calendar' ? 'board' : (saved.viewMode || 'board');
       state.activeTheme = saved.activeTheme || 'ALL';
@@ -871,9 +867,28 @@
     }, 1000);
   }
 
+  function getLocalTodayKey() {
+    if (window.MindfluxCalendar?.todayKey) return window.MindfluxCalendar.todayKey();
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function getTodayTwistCount() {
+    const tk = getLocalTodayKey();
+    if (!state.twistDaily || state.twistDaily.dateKey !== tk) return 0;
+    return Math.max(0, Number(state.twistDaily.count) || 0);
+  }
+
   function triggerSparkBooster() {
     if (!state.result) {
       showToast('Flux a dump first to add a Spark Twist!');
+      return;
+    }
+    const tk = getLocalTodayKey();
+    const usedToday = getTodayTwistCount();
+    if (usedToday >= 5) {
+      AudioFX.playClick();
+      showToast('🎰 Daily limit reached (5/5 Surprise Twists used today) — come back tomorrow!');
       return;
     }
     AudioFX.playPop();
@@ -907,10 +922,11 @@
       y: 175,
     });
     reorganizeMindmap(true);
-    state.xp += 5;
+    state.twistDaily = { dateKey: tk, count: usedToday + 1 };
+    state.xp += 1;
     saveState();
     renderAll();
-    showToast(`${twist.emoji} Spark Twist added (+5 XP)!`);
+    showToast(`${twist.emoji} Surprise Twist added (+1 XP · ${usedToday + 1}/5 today)!`);
   }
 
   // EXPANDING IDEAS INTO SUB-BRANCHES
@@ -1103,7 +1119,11 @@
     el.xpValue.textContent = `${state.xp} XP`;
     el.moodBtn.textContent = MOODS[state.moodIdx % MOODS.length].label;
     el.clarityValue.textContent = state.result ? `${state.result.stats.clarityScore}%` : '--%';
-    el.sipCount.textContent = String(state.sips);
+    if (el.twistBtn) {
+      const remaining = Math.max(0, 5 - getTodayTwistCount());
+      el.twistBtn.textContent = remaining > 0 ? `🎰 SURPRISE TWIST (${remaining}/5)` : '🎰 TWIST LIMIT (0/5)';
+      el.twistBtn.style.opacity = remaining > 0 ? '1' : '0.6';
+    }
     el.soundToggleBtn.textContent = state.soundEnabled ? '🔊 SFX: ON' : '🔇 SFX: OFF';
 
     document.querySelectorAll('.view-btn').forEach((btn) => {
@@ -3316,16 +3336,6 @@
         if (i > 0) lines.push(`  N${i - 1} --> N${i}`);
       });
       copyText(lines.join('\n'), '📊 Mermaid flowchart copied!');
-    });
-
-    el.coffeeBtn.addEventListener('click', () => {
-      AudioFX.playPop();
-      state.sips += 1;
-      state.xp += 2;
-      saveState();
-      el.sipCount.textContent = String(state.sips);
-      renderTopStats();
-      showToast(SIP_QUIPS[state.sips % SIP_QUIPS.length]);
     });
 
     el.ambientBtn.addEventListener('click', () => {
