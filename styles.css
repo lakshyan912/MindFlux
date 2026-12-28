@@ -605,6 +605,23 @@ body {
   outline: none;
 }
 
+.ask-date-only-input,
+.ask-time-only-input {
+  width: auto;
+  min-width: 128px;
+}
+
+.ask-prompt-card .ask-prompt-input {
+  width: auto;
+  flex: 1;
+  min-width: 140px;
+}
+
+.press-console .ask-prompt-card {
+  margin-top: 12px;
+  border-radius: 14px;
+}
+
 .ask-prompt-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1507,6 +1524,45 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
 .flux-target-btn.active[data-flux-target="priority"] {
   background: var(--coral);
   color: #ffffff;
+}
+
+.flux-date-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px 8px;
+  border-top: 1.5px dashed rgba(17, 17, 17, 0.25);
+  background: rgba(186, 230, 253, 0.16);
+}
+
+.flux-date-chip {
+  border: 2px solid var(--border-color);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.flux-date-chip.active {
+  background: #111111;
+  color: var(--lime);
+}
+
+.playground-date-input {
+  border: 2px solid var(--border-color);
+  border-radius: 9px;
+  padding: 3px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: #ffffff;
+  color: #111111;
+  cursor: pointer;
 }
 
 .desk-expanded-toolbar {
@@ -3318,10 +3374,10 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
   line-height: 1.4;
 }
 
-/* HERO TWO-COLUMN: SLIGHTLY COMPACT PLAYGROUND + TODAY & THIS WEEK PANEL */
+/* HERO TWO-COLUMN: IDEA PLAYGROUND + INLINE EXPANDABLE DAYS CALENDAR */
 .hero-capture-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.42fr) minmax(320px, 0.98fr);
+  grid-template-columns: minmax(0, 1.18fr) minmax(350px, 1.02fr);
   gap: 14px;
   align-items: stretch;
   margin-bottom: 14px;
@@ -3344,16 +3400,25 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
   padding: 10px 12px;
 }
 
-.agenda-panel {
+.hero-calendar-panel {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 14px 16px;
-  min-height: 295px;
+  gap: 10px;
+  padding: 13px 15px;
   background: rgba(255, 255, 255, 0.96);
 }
 
-.agenda-head {
+.hero-calendar-panel.calendar-expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  border-radius: 0;
+  background: #fffdf7;
+  padding: 20px 26px 40px;
+  overflow-y: auto;
+}
+
+.hero-cal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3361,60 +3426,104 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
   flex-wrap: wrap;
 }
 
-.agenda-subline {
-  font-size: 0.92rem;
-  font-weight: 800;
+.hero-cal-month {
+  margin: 0;
+  font-size: 1.08rem;
+}
+
+.hero-cal-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.hero-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.cal-day-cell.is-compact {
+  min-height: 46px;
+  padding: 4px 5px;
+  gap: 2px;
+  border-radius: 9px;
+}
+
+.cal-day-cell.is-compact .cal-cell-head {
+  font-size: 0.74rem;
+}
+
+.cal-day-cell.is-compact .cal-cell-pills {
+  display: none;
+}
+
+.hero-calendar-panel.calendar-expanded .cal-day-cell {
+  min-height: 92px;
+  padding: 7px;
+}
+
+.hero-day-dots {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
   margin-top: 2px;
 }
 
-.agenda-toggle-bar {
-  display: flex;
-  gap: 6px;
+.hero-day-dots i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid #111111;
 }
 
-.agenda-list {
+.hero-day-dots b {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: #111111;
+}
+
+.hero-cal-day-panel {
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 2px solid #111111;
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  max-height: 225px;
-  overflow-y: auto;
-  padding-right: 2px;
-}
-
-.agenda-task-row {
-  display: flex;
-  align-items: center;
   gap: 8px;
-  padding: 7px 9px;
-  border: 2px solid #111111;
-  border-radius: 11px;
-  box-shadow: 2px 2px 0 #111111;
 }
 
-.agenda-task-row.is-done {
-  opacity: 0.62;
-  text-decoration: line-through;
-}
-
-.agenda-task-main {
-  flex: 1;
-  min-width: 0;
-}
-
-.agenda-task-title {
-  font-size: 0.84rem;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.agenda-task-meta {
+.hero-cal-quick-add {
   display: flex;
-  gap: 5px;
+  gap: 6px;
   align-items: center;
-  flex-wrap: wrap;
-  margin-top: 3px;
+}
+
+.hero-cal-quick-add .ask-prompt-input {
+  padding: 6px 9px;
+  font-size: 0.8rem;
+}
+
+.hero-cal-day-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.cal-day-card.is-compact-row {
+  padding: 6px 9px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hero-day-card-title {
+  font-size: 0.8rem;
 }
 
 .agenda-imp-pill,

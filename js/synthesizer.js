@@ -695,8 +695,69 @@
     return 30;
   }
 
+  function formatLocalDateKey(d) {
+    const dt = d instanceof Date ? d : new Date(d);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const day = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function inferSuggestedDateKey(text, timeCue) {
+    const lower = `${text || ''} ${timeCue || ''}`.toLowerCase();
+    const now = new Date();
+    const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    const slash = lower.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+    if (slash) {
+      const mo = Math.max(1, Math.min(12, Number(slash[1]))) - 1;
+      const dy = Math.max(1, Math.min(31, Number(slash[2])));
+      let yr = slash[3] ? Number(slash[3]) : base.getFullYear();
+      if (yr < 100) yr += 2000;
+      const cand = new Date(yr, mo, dy);
+      if (!slash[3] && cand < base) cand.setFullYear(yr + 1);
+      return formatLocalDateKey(cand);
+    }
+
+    const months = { jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3, may: 4, jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7, sep: 8, sept: 8, september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11 };
+    const monMatch = lower.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})\b/);
+    if (monMatch && monMatch[1] in months) {
+      const mo = months[monMatch[1]];
+      const dy = Math.max(1, Math.min(31, Number(monMatch[2])));
+      const cand = new Date(base.getFullYear(), mo, dy);
+      if (cand < base) cand.setFullYear(base.getFullYear() + 1);
+      return formatLocalDateKey(cand);
+    }
+
+    if (/\btomorrow\b/.test(lower)) {
+      base.setDate(base.getDate() + 1);
+      return formatLocalDateKey(base);
+    }
+    if (/\bnext week\b/.test(lower)) {
+      base.setDate(base.getDate() + 7);
+      return formatLocalDateKey(base);
+    }
+    if (/\bweekend\b/.test(lower)) {
+      const diff = (6 - base.getDay() + 7) % 7 || 7;
+      base.setDate(base.getDate() + diff);
+      return formatLocalDateKey(base);
+    }
+
+    const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    for (let i = 0; i < weekdays.length; i += 1) {
+      if (new RegExp(`\\b${weekdays[i]}\\b`).test(lower)) {
+        let diff = (i - base.getDay() + 7) % 7;
+        if (diff === 0 && /\bnext\b/.test(lower)) diff = 7;
+        base.setDate(base.getDate() + diff);
+        return formatLocalDateKey(base);
+      }
+    }
+
+    return formatLocalDateKey(base);
+  }
+
   function detectTimePlaceThingPrompts(actions) {
-    const timeRe = /\b(today|tonight|tomorrow|noon|morning|evening|afternoon|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|next week|in\s+\d+\s*(?:mins?|minutes?|hrs?|hours?)|\d{1,2}(?::\d{2})?\s?(?:am|pm)|before\s+\w+)\b/i;
+    const timeRe = /\b(today|tonight|tomorrow|noon|morning|evening|afternoon|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|next week|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|in\s+\d+\s*(?:mins?|minutes?|hrs?|hours?)|\d{1,2}(?::\d{2})?\s?(?:am|pm)|before\s+\w+)\b/i;
     const placeRe = /\b(at\s+(?:the\s+)?(?![0-9]{1,2}(?::[0-9]{2})?\s?(?:am|pm)\b|noon\b|midnight\b|night\b)[a-z][a-z0-9\s-]{2,18}|dentist|doctor|gym|office|studio|airport|station|cafe|coffee shop|store|clinic|library|school|home)\b/i;
     const thingRe = /\b(buy|book|bring|pack|pick up|order|tickets?|espresso|groceries|invoice|figma|keys|laptop|photos|chair)\b/i;
 
@@ -731,16 +792,18 @@
       }
 
       const suggestedMinutes = inferSuggestedMinutes(text, timeCue);
+      const suggestedDateKey = inferSuggestedDateKey(text, timeCue);
 
       prompts.push({
         id: uid('ask'),
         actionId: action.id,
-        emoji: timeCue ? '⏰' : (placeCue ? '📍' : '🎒'),
+        emoji: timeCue ? '🗓️' : (placeCue ? '📍' : '🎒'),
         kindLabel,
         detectedCue: cueSummary,
         question,
         originalTitle: cleanReminderTitle,
         suggestedMinutes,
+        suggestedDateKey,
         resolved: false,
       });
     }
@@ -863,6 +926,7 @@
     expandIdea,
     smartEmoji,
     mintSparkBooster,
+    inferSuggestedDateKey,
     buildMindmap,
     buildFlowchart,
     polishTitle: stripActionFluff,

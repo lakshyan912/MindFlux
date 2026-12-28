@@ -148,6 +148,7 @@
     seasonCanvas: document.getElementById('seasonCanvas'),
     inputSeasonCap: document.getElementById('inputSeasonCap'),
     dumpInput: document.getElementById('dumpInput'),
+    playgroundDateInput: document.getElementById('playgroundDateInput'),
     pressBtn: document.getElementById('pressBtn'),
     pressConsole: document.querySelector('.press-console'),
     clearInputBtn: document.getElementById('clearInputBtn'),
@@ -691,6 +692,12 @@
 
     state.rawText = text;
     state.result = Engine.synthesize(text);
+    const pickedDateKey = String(el.playgroundDateInput?.value || '').trim();
+    if (pickedDateKey && Array.isArray(state.result.actions)) {
+      state.result.actions.forEach((a) => {
+        a.scheduledDate = pickedDateKey;
+      });
+    }
     state.pressCount += 1;
     state.xp += 10;
     recordActivity('press', text.split('\n')[0]);
@@ -701,6 +708,7 @@
     state.deskPositions = {};
 
     resetTimer();
+    let createdStickyId = null;
     if (state.fluxSaveMode === 'sticky') {
       const topAct = state.result.actions[0];
       const title = (topAct && topAct.title) || text.split('\n')[0];
@@ -712,8 +720,9 @@
         showToast('⚡ Fluxed board (sticky already on desk — no duplicate)');
         return;
       }
+      createdStickyId = Engine.uid('desk');
       state.stickies.unshift({
-        id: Engine.uid('desk'),
+        id: createdStickyId,
         emoji: Engine.smartEmoji(title, catId),
         categoryId: catId,
         text: title,
@@ -721,15 +730,11 @@
         stamp: null,
         isPriority: false,
         isBigNote: false,
+        scheduledDate: pickedDateKey || undefined,
         done: false,
       });
       state.xp += 5;
-      saveState();
-      renderAll();
-      showToast(`⚡ Fluxed + pinned Small Sticky (+15 XP)`);
-      return;
-    }
-    if (state.fluxSaveMode === 'priority') {
+    } else if (state.fluxSaveMode === 'priority') {
       const topAct = state.result.actions[0];
       const title = (topAct && topAct.title) || text.split('\n')[0];
       const bodyLines = state.result.actions.slice(1, 4).map((a) => `• ${a.title}`).join('\n');
@@ -741,8 +746,9 @@
         showToast('⚡ Fluxed board (priority note already on desk — no duplicate)');
         return;
       }
+      createdStickyId = Engine.uid('desk');
       state.stickies.unshift({
-        id: Engine.uid('desk'),
+        id: createdStickyId,
         emoji: '🔥',
         categoryId: catId,
         text: title,
@@ -750,17 +756,53 @@
         stamp: null,
         isPriority: true,
         isBigNote: true,
+        scheduledDate: pickedDateKey || undefined,
         done: false,
       });
       state.xp += 5;
-      saveState();
-      renderAll();
-      showToast(`⚡ Fluxed + saved Priority Big Note (+15 XP)`);
-      return;
     }
+
+    const createdActionIds = (state.result.actions || []).map((a) => a.id);
+    if (!Array.isArray(state.result.checkPrompts)) state.result.checkPrompts = [];
+    state.result.checkPrompts.forEach((p) => {
+      p.stickyId = createdStickyId;
+      p.createdActionIds = createdActionIds;
+      if (pickedDateKey && !p.suggestedDateKey) p.suggestedDateKey = pickedDateKey;
+    });
+
+    if (!pickedDateKey && !state.result.checkPrompts.length) {
+      const topAct = state.result.actions[0];
+      const fallbackTitle = ((topAct && topAct.title) || text.split('\n')[0] || 'New Idea').trim().slice(0, 72);
+      const todayStr = window.MindfluxCalendar ? window.MindfluxCalendar.todayKey() : new Date().toISOString().slice(0, 10);
+      const inferredDate = Engine.inferSuggestedDateKey ? Engine.inferSuggestedDateKey(text) : todayStr;
+      state.result.checkPrompts.push({
+        id: Engine.uid('ask'),
+        actionId: topAct?.id || null,
+        stickyId: createdStickyId,
+        createdActionIds,
+        emoji: '🗓️',
+        kindLabel: 'PICK CALENDAR DATE',
+        question: `What date should I put "${fallbackTitle}" on your Calendar?`,
+        originalTitle: fallbackTitle,
+        suggestedMinutes: 60,
+        suggestedDateKey: inferredDate,
+        resolved: false,
+      });
+    }
+
+    if (pickedDateKey && calendarApi && typeof calendarApi.selectDate === 'function') {
+      calendarApi.selectDate(pickedDateKey);
+    }
+
     saveState();
     renderAll();
-    showToast(`⚡ Mindfluxed ${state.result.stats.fragments} ideas (+10 XP)`);
+    if (state.fluxSaveMode === 'sticky') {
+      showToast('⚡ Fluxed + pinned Small Sticky (+15 XP)');
+    } else if (state.fluxSaveMode === 'priority') {
+      showToast('⚡ Fluxed + saved Priority Big Note (+15 XP)');
+    } else {
+      showToast(`⚡ Mindfluxed ${state.result.stats.fragments} ideas (+10 XP)`);
+    }
   }
 
   // TIMER
@@ -2199,11 +2241,32 @@
     return { added: true, duplicate: false, reminder: rem };
   }
 
-  function scheduleWebReminder(promptObj, exactDate, note) {
+  function applyPromptDateToTargets(promptObj, dateKey) {
+    if (!dateKey || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return;
+    if (promptObj.stickyId) {
+      const st = state.stickies.find((s) => s.id === promptObj.stickyId);
+      if (st) st.scheduledDate = dateKey;
+    }
+    if (promptObj.actionId && state.result?.actions) {
+      const act = state.result.actions.find((a) => a.id === promptObj.actionId);
+      if (act) act.scheduledDate = dateKey;
+    }
+    if (Array.isArray(promptObj.createdActionIds) && state.result?.actions) {
+      promptObj.createdActionIds.forEach((aid) => {
+        const act = state.result.actions.find((a) => a.id === aid);
+        if (act && !act.scheduledDate) act.scheduledDate = dateKey;
+      });
+    }
+  }
+
+  function scheduleWebReminder(promptObj, exactDate, note, chosenDateKey) {
     const targetDate = exactDate instanceof Date && !Number.isNaN(exactDate.getTime())
       ? exactDate
       : new Date(Date.now() + Math.max(5, promptObj.suggestedMinutes || 30) * 60000);
     const formatted = formatExactDateTime(targetDate);
+    const finalDateKey = chosenDateKey || (window.MindfluxCalendar ? window.MindfluxCalendar.dateKeyFromDate(targetDate) : new Date().toISOString().slice(0, 10));
+
+    applyPromptDateToTargets(promptObj, finalDateKey);
 
     if (note) {
       const act = state.result?.actions.find((a) => a.id === promptObj.actionId);
@@ -2221,7 +2284,8 @@
     state.xp += 5;
     saveState();
     renderAll();
-    showToast(`🔔 Reminder set for ${formatted} (+5 XP)!`);
+    if (calendarApi?.selectDate) calendarApi.selectDate(finalDateKey);
+    showToast(`🔔 Scheduled on Calendar (${finalDateKey}) + Reminder for ${formatted} (+5 XP)!`);
   }
 
   function renderAskPrompts() {
@@ -2234,6 +2298,10 @@
 
     const cur = prompts[0];
     const defaultDate = new Date(Date.now() + (cur.suggestedMinutes || 30) * 60000);
+    const todayKeyStr = window.MindfluxCalendar ? window.MindfluxCalendar.todayKey() : new Date().toISOString().slice(0, 10);
+    const defaultDateKey = cur.suggestedDateKey || todayKeyStr;
+    const defaultTimeStr = `${String(defaultDate.getHours()).padStart(2, '0')}:${String(defaultDate.getMinutes()).padStart(2, '0')}`;
+
     el.askPromptSection.classList.remove('hidden');
     el.askPromptSection.innerHTML = `
       <div class="ask-prompt-top">
@@ -2245,52 +2313,73 @@
       </div>
       <p class="ask-prompt-question">${escapeHtml(cur.question)}</p>
       <div class="ask-datetime-row">
-        <label class="ask-datetime-label" for="askTitleInput">🔔 REMINDER TITLE:</label>
+        <label class="ask-datetime-label" for="askTitleInput">📝 TASK TITLE:</label>
         <input id="askTitleInput" class="ask-prompt-input" type="text" value="${escapeHtml(cur.originalTitle)}" maxlength="90" />
       </div>
       <div class="ask-datetime-row">
-        <label class="ask-datetime-label" for="askDateTimeInput">🗓️ EXACT DATE &amp; TIME:</label>
-        <input id="askDateTimeInput" class="ask-prompt-input ask-datetime-input" type="datetime-local" value="${toLocalDatetimeValue(defaultDate)}" />
+        <label class="ask-datetime-label" for="askDateInput">🗓️ DATE:</label>
+        <input id="askDateInput" class="ask-prompt-input ask-date-only-input" type="date" value="${escapeHtml(defaultDateKey)}" />
+        <label class="ask-datetime-label" for="askTimeInput">⏰ TIME:</label>
+        <input id="askTimeInput" class="ask-prompt-input ask-time-only-input" type="time" value="${escapeHtml(defaultTimeStr)}" />
         <div class="ask-quick-pills">
-          <button type="button" class="mini-btn" data-quick-mins="15">+15m</button>
+          <button type="button" class="mini-btn" data-quick-day-offset="0">☀️ Today</button>
+          <button type="button" class="mini-btn" data-quick-day-offset="1">🌅 Tomorrow</button>
+          <button type="button" class="mini-btn" data-quick-weekend="1">🗓️ Weekend</button>
           <button type="button" class="mini-btn" data-quick-mins="60">+1h</button>
-          <button type="button" class="mini-btn" data-quick-mins="180">+3h</button>
-          <button type="button" class="mini-btn" data-quick-tomorrow="1">Tomorrow 9a</button>
         </div>
       </div>
       <input id="askDetailInput" class="ask-prompt-input" type="text" placeholder="Optional: exact address, link, or extra detail..." maxlength="120" />
       <div class="ask-prompt-actions">
-        <button id="askRemindBtn" type="button" class="btn btn-lime btn-xs">🔔 SET EXACT REMINDER</button>
-        <button id="askSprintBtn" type="button" class="btn btn-yellow btn-xs">⚡ SPRINT NOW</button>
-        <button id="askKeepBtn" type="button" class="btn btn-cream btn-xs">✓ KEEP</button>
+        <button id="askSaveDateBtn" type="button" class="btn btn-lime btn-xs">📅 SAVE DATE ON CALENDAR</button>
+        <button id="askRemindBtn" type="button" class="btn btn-yellow btn-xs">🔔 SAVE DATE &amp; REMINDER</button>
+        <button id="askSprintBtn" type="button" class="btn btn-cream btn-xs">⚡ SPRINT NOW</button>
       </div>
     `;
 
-    const dateInput = document.getElementById('askDateTimeInput');
+    const dateInput = document.getElementById('askDateInput');
+    const timeInput = document.getElementById('askTimeInput');
     const titleInput = document.getElementById('askTitleInput');
     const getCleanTitle = () => (titleInput?.value.trim() || cur.originalTitle);
     const getNote = () => document.getElementById('askDetailInput')?.value.trim() || '';
+    const getChosenDateKey = () => {
+      const val = String(dateInput?.value || '').trim();
+      return /^\d{4}-\d{2}-\d{2}$/.test(val) ? val : defaultDateKey;
+    };
     const getTargetDate = () => {
-      const val = dateInput?.value;
-      const parsed = val ? new Date(val) : null;
-      if (parsed && !Number.isNaN(parsed.getTime())) return parsed;
-      return new Date(Date.now() + (cur.suggestedMinutes || 30) * 60000);
+      const dk = getChosenDateKey();
+      const tm = String(timeInput?.value || defaultTimeStr || '09:00');
+      const [yy, mm, dd] = dk.split('-').map(Number);
+      const [hh, min] = tm.split(':').map(Number);
+      const parsed = new Date(yy, (mm || 1) - 1, dd || 1, Number.isFinite(hh) ? hh : 9, Number.isFinite(min) ? min : 0, 0, 0);
+      return Number.isNaN(parsed.getTime()) ? new Date(Date.now() + (cur.suggestedMinutes || 30) * 60000) : parsed;
     };
 
-    el.askPromptSection.querySelectorAll('[data-quick-mins]').forEach((btn) => {
+    el.askPromptSection.querySelectorAll('[data-quick-day-offset]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const mins = Number(btn.dataset.quickMins || 30);
-        if (dateInput) dateInput.value = toLocalDatetimeValue(new Date(Date.now() + mins * 60000));
+        const off = Number(btn.dataset.quickDayOffset || 0);
+        const dk = window.MindfluxCalendar ? window.MindfluxCalendar.addDaysKey(todayKeyStr, off) : todayKeyStr;
+        if (dateInput) dateInput.value = dk;
         AudioFX.playClick();
       });
     });
 
-    el.askPromptSection.querySelector('[data-quick-tomorrow]')?.addEventListener('click', () => {
-      const tmrw = new Date();
-      tmrw.setDate(tmrw.getDate() + 1);
-      tmrw.setHours(9, 0, 0, 0);
-      if (dateInput) dateInput.value = toLocalDatetimeValue(tmrw);
+    el.askPromptSection.querySelector('[data-quick-weekend]')?.addEventListener('click', () => {
+      const now = new Date();
+      const diff = (6 - now.getDay() + 7) % 7 || 7;
+      const dk = window.MindfluxCalendar ? window.MindfluxCalendar.addDaysKey(todayKeyStr, diff) : todayKeyStr;
+      if (dateInput) dateInput.value = dk;
+      if (timeInput) timeInput.value = '10:00';
       AudioFX.playClick();
+    });
+
+    el.askPromptSection.querySelectorAll('[data-quick-mins]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mins = Number(btn.dataset.quickMins || 60);
+        const dt = new Date(Date.now() + mins * 60000);
+        if (dateInput && window.MindfluxCalendar) dateInput.value = window.MindfluxCalendar.dateKeyFromDate(dt);
+        if (timeInput) timeInput.value = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+        AudioFX.playClick();
+      });
     });
 
     document.getElementById('askSkipBtn')?.addEventListener('click', () => {
@@ -2300,33 +2389,43 @@
       renderAll();
     });
 
+    document.getElementById('askSaveDateBtn')?.addEventListener('click', () => {
+      AudioFX.playVictory();
+      const chosenDate = getChosenDateKey();
+      const cleanT = getCleanTitle();
+      const note = getNote();
+      if (cur.stickyId) {
+        const st = state.stickies.find((s) => s.id === cur.stickyId);
+        if (st && cleanT) st.text = note ? `${cleanT} (${note})` : cleanT;
+      }
+      if (cur.actionId && state.result?.actions) {
+        const act = state.result.actions.find((a) => a.id === cur.actionId);
+        if (act && cleanT) act.title = note ? `${cleanT} (${note})` : cleanT;
+      }
+      applyPromptDateToTargets(cur, chosenDate);
+      cur.resolved = true;
+      state.xp += 5;
+      saveState();
+      renderAll();
+      if (calendarApi?.selectDate) calendarApi.selectDate(chosenDate);
+      showToast(`📅 Added "${cleanT}" to Calendar for ${chosenDate} (+5 XP)!`);
+    });
+
     document.getElementById('askRemindBtn')?.addEventListener('click', () => {
       AudioFX.playPop();
       cur.originalTitle = getCleanTitle();
-      scheduleWebReminder(cur, getTargetDate(), getNote());
+      scheduleWebReminder(cur, getTargetDate(), getNote(), getChosenDateKey());
     });
 
     document.getElementById('askSprintBtn')?.addEventListener('click', () => {
       const note = getNote();
+      applyPromptDateToTargets(cur, getChosenDateKey());
       if (note) {
         const act = state.result?.actions.find((a) => a.id === cur.actionId);
         if (act) act.title = `${act.title} (${note})`;
       }
       cur.resolved = true;
       promoteActionToSprint(cur.actionId);
-    });
-
-    document.getElementById('askKeepBtn')?.addEventListener('click', () => {
-      AudioFX.playClick();
-      const note = getNote();
-      if (note) {
-        const act = state.result?.actions.find((a) => a.id === cur.actionId);
-        if (act) act.title = `${act.title} (${note})`;
-      }
-      cur.resolved = true;
-      saveState();
-      renderAll();
-      if (note) showToast('📌 Details saved to card!');
     });
   }
 
@@ -2440,7 +2539,8 @@
     const doneCount = state.stickies.filter((s) => s.done).length;
 
     el.priorityCountBadge.textContent = `🔥 ${bigNotes.length} BIG NOTES`;
-    document.body.style.overflow = (state.deskExpanded || state.boardExpanded) ? 'hidden' : '';
+    const calExpanded = Boolean(calendarApi && calendarApi.isExpanded && calendarApi.isExpanded());
+    document.body.style.overflow = (state.deskExpanded || state.boardExpanded || calExpanded) ? 'hidden' : '';
     if (el.notesGroupSection) {
       el.notesGroupSection.classList.toggle('desk-expanded', Boolean(state.deskExpanded));
     }
@@ -3002,12 +3102,50 @@
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && (state.deskExpanded || state.boardExpanded)) {
+      if (e.key === 'Escape' && (state.deskExpanded || state.boardExpanded || (calendarApi && calendarApi.isExpanded && calendarApi.isExpanded()))) {
         state.deskExpanded = false;
         state.boardExpanded = false;
+        if (calendarApi && calendarApi.isExpanded && calendarApi.isExpanded()) {
+          calendarApi.setExpanded(false);
+        }
         renderAll();
       }
     });
+
+    const syncPlaygroundDateChips = (mode) => {
+      document.querySelectorAll('[data-flux-date-mode]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.fluxDateMode === mode);
+      });
+    };
+
+    document.querySelectorAll('[data-flux-date-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        AudioFX.playClick();
+        const mode = btn.dataset.fluxDateMode || 'ask';
+        syncPlaygroundDateChips(mode);
+        if (!el.playgroundDateInput) return;
+        const tk = window.MindfluxCalendar ? window.MindfluxCalendar.todayKey() : new Date().toISOString().slice(0, 10);
+        if (mode === 'today') {
+          el.playgroundDateInput.value = tk;
+        } else if (mode === 'tomorrow') {
+          el.playgroundDateInput.value = window.MindfluxCalendar ? window.MindfluxCalendar.addDaysKey(tk, 1) : tk;
+        } else {
+          el.playgroundDateInput.value = '';
+        }
+      });
+    });
+
+    if (el.playgroundDateInput) {
+      el.playgroundDateInput.addEventListener('change', () => {
+        const val = el.playgroundDateInput.value;
+        const tk = window.MindfluxCalendar ? window.MindfluxCalendar.todayKey() : new Date().toISOString().slice(0, 10);
+        const tmr = window.MindfluxCalendar ? window.MindfluxCalendar.addDaysKey(tk, 1) : '';
+        if (!val) syncPlaygroundDateChips('ask');
+        else if (val === tk) syncPlaygroundDateChips('today');
+        else if (val === tmr) syncPlaygroundDateChips('tomorrow');
+        else syncPlaygroundDateChips('custom');
+      });
+    }
 
     if (el.expandDeskBtn) {
       el.expandDeskBtn.addEventListener('click', () => {
@@ -3679,6 +3817,7 @@
         renderNotesGroup();
       } else {
         const synth = Engine.synthesize(tier.title);
+        synth.checkPrompts = [];
         if (!synth.actions.length) {
           const fallbackAction = {
             id: 'demo_board_action',
@@ -3968,7 +4107,9 @@
           });
         });
         (state.reminders || []).forEach((r) => {
-          const dKey = r.dueAt ? new Date(r.dueAt).toISOString().slice(0, 10) : tk;
+          const dKey = r.dueAt
+            ? (window.MindfluxCalendar ? window.MindfluxCalendar.dateKeyFromDate(r.dueAt) : new Date(r.dueAt).toISOString().slice(0, 10))
+            : tk;
           out.push({
             id: r.id,
             kind: 'reminder',
@@ -4071,6 +4212,9 @@
         saveState();
         renderAll();
         showToast(`📅 Added "${title}" to ${dateKey}!`);
+      },
+      onExpandChange(expanded) {
+        document.body.style.overflow = (expanded || state.deskExpanded || state.boardExpanded) ? 'hidden' : '';
       },
     };
   }

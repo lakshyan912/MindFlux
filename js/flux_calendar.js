@@ -56,6 +56,8 @@
     const openBtns = document.querySelectorAll('[data-open-ecosystem="calendar"]');
     const closeBtn = document.getElementById('closeCalendarBtn');
     const navCountEl = document.getElementById('calendarNavCount');
+
+    // Modal Calendar elements
     const monthLabelEl = document.getElementById('calMonthLabel');
     const gridEl = document.getElementById('calMonthGrid');
     const dayInspectorEl = document.getElementById('calDayInspector');
@@ -63,16 +65,26 @@
     const nextMonthBtn = document.getElementById('calNextMonthBtn');
     const todayMonthBtn = document.getElementById('calTodayBtn');
     const autoScheduleBtn = document.getElementById('calAutoScheduleBtn');
-    const agendaListEl = document.getElementById('todayWeekList');
-    const agendaTitleEl = document.getElementById('todayWeekSummary');
-    const agendaModeBtns = document.querySelectorAll('[data-agenda-mode]');
-    const agendaCalBtn = document.getElementById('openFullCalendarBtn');
-    const agendaAutoPlanBtn = document.getElementById('agendaAutoPlanBtn');
+
+    // Inline Expandable Calendar Panel elements (replacing MY SCHEDULE)
+    const heroPanelEl = document.getElementById('heroCalendarPanel');
+    const heroMonthLabelEl = document.getElementById('heroCalMonthLabel');
+    const heroCountPillEl = document.getElementById('heroCalCountPill');
+    const heroGridEl = document.getElementById('heroCalMonthGrid');
+    const heroDayPanelEl = document.getElementById('heroCalDayPanel');
+    const heroPrevBtn = document.getElementById('heroCalPrevBtn');
+    const heroNextBtn = document.getElementById('heroCalNextBtn');
+    const heroTodayBtn = document.getElementById('heroCalTodayBtn');
+    const heroAutoPlanBtn = document.getElementById('heroCalAutoPlanBtn');
+    const expandCalBtn = document.getElementById('expandCalendarBtn');
+
+    const expandSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:4px;"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+    const unexpandSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:4px;"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="10" y1="14" x2="3" y2="21"/></svg>';
 
     let viewYear = new Date().getFullYear();
     let viewMonth = new Date().getMonth(); // 0..11
     let selectedDateKey = todayKey();
-    let agendaMode = 'today'; // 'today' | 'week'
+    let calendarExpanded = false;
     let filterImp = 'ALL';
 
     function getItems() {
@@ -86,157 +98,173 @@
       return changed;
     }
 
-    function renderCompactAgenda() {
-      if (!agendaListEl) return;
-      const all = getItems();
+    function syncExpandedChrome() {
+      if (heroPanelEl) {
+        heroPanelEl.classList.toggle('calendar-expanded', calendarExpanded);
+      }
+      if (expandCalBtn) {
+        expandCalBtn.innerHTML = calendarExpanded ? `${unexpandSvg} UNEXPAND` : `${expandSvg} EXPAND`;
+        expandCalBtn.className = calendarExpanded ? 'btn btn-lime btn-xs' : 'btn btn-yellow btn-xs';
+      }
+      if (adapter && typeof adapter.onExpandChange === 'function') {
+        adapter.onExpandChange(calendarExpanded);
+      }
+    }
+
+    function renderMonthGridInto(targetGridEl, targetLabelEl, items, compactView) {
+      if (!targetGridEl || !targetLabelEl) return;
+      const firstOfMonth = new Date(viewYear, viewMonth, 1);
+      const startWeekday = firstOfMonth.getDay();
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
       const tk = todayKey();
-      const weekEnd = addDaysKey(tk, 6);
 
-      const list = all.filter((it) => {
-        const d = it.dateKey || tk;
-        if (agendaMode === 'today') return d === tk;
-        return d >= tk && d <= weekEnd;
-      }).sort((a, b) => Number(a.done) - Number(b.done) || importanceMeta(b.importance).rank - importanceMeta(a.importance).rank || (a.dateKey || '').localeCompare(b.dateKey || ''));
+      targetLabelEl.textContent = firstOfMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 
-      const openCount = list.filter((x) => !x.done).length;
-      if (agendaTitleEl) {
-        agendaTitleEl.textContent = agendaMode === 'today'
-          ? `☀️ ${openCount} open for Today`
-          : `🗓️ ${openCount} across Next 7 Days`;
+      const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      let html = weekdays.map((w) => `<div class="cal-weekday">${w}</div>`).join('');
+
+      for (let blank = 0; blank < startWeekday; blank += 1) {
+        html += `<div class="cal-day-cell is-blank ${compactView ? 'is-compact' : ''}"></div>`;
       }
 
-      if (!list.length) {
-        agendaListEl.innerHTML = `
-          <div class="agenda-empty-fun">
-            <div style="font-size:1.7rem;">🌈</div>
-            <strong>${agendaMode === 'today' ? 'Today’s schedule is open!' : 'Week schedule is clear!'}</strong>
-            <span>Tap <strong>✨ AUTO-PLAN</strong> or add stickies/missions to fill your schedule.</span>
-          </div>
-        `;
-        return;
-      }
+      const maxChips = compactView ? 1 : 3;
+      for (let d = 1; d <= daysInMonth; d += 1) {
+        const key = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dayItems = items
+          .filter((it) => it.dateKey === key)
+          .sort((a, b) => Number(a.done) - Number(b.done) || importanceMeta(b.importance).rank - importanceMeta(a.importance).rank);
+        const topEmoji = dayItems[0]?.emoji || '';
+        const isToday = key === tk;
+        const isSelected = key === selectedDateKey;
+        const countTag = compactView && dayItems.length
+          ? `<span class="hero-day-dots">${dayItems.slice(0, 3).map((it) => `<i style="background:${escapeHtml(it.accentHex)};"></i>`).join('')}${dayItems.length > 1 ? `<b>${dayItems.length}</b>` : ''}</span>`
+          : '';
 
-      agendaListEl.innerHTML = list.slice(0, 7).map((it) => {
-        const imp = importanceMeta(it.importance);
-        return `
-          <article class="agenda-task-row ${it.done ? 'is-done' : ''}" style="background:${escapeHtml(it.bgHex)}; border-left:6px solid ${escapeHtml(it.accentHex)};">
-            <button type="button" class="mini-btn agenda-check" data-sched-toggle="${escapeHtml(it.kind)}:${escapeHtml(it.id)}" title="Toggle complete">${it.done ? '✓' : '○'}</button>
-            <div class="agenda-task-main">
-              <div class="agenda-task-title">${escapeHtml(it.emoji)} ${escapeHtml(it.title)}</div>
-              <div class="agenda-task-meta">
-                <span class="agenda-imp-pill" style="background:${imp.bg}; color:${imp.color}; border-color:${imp.color};">${imp.label}</span>
-                <span class="agenda-cat-pill" style="border-color:${escapeHtml(it.accentHex)};">${escapeHtml(it.catLabel)}</span>
-                <span class="agenda-date-chip">${escapeHtml(formatPrettyDate(it.dateKey))}</span>
-              </div>
+        html += `
+          <button type="button" class="cal-day-cell ${compactView ? 'is-compact' : ''} ${isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''} ${dayItems.length ? 'has-items' : ''}" data-cal-day="${key}">
+            <div class="cal-cell-head">
+              <span class="cal-cell-num">${d}</span>
+              <span class="cal-cell-emoji">${topEmoji ? escapeHtml(topEmoji) : (isToday ? '☀️' : '')}</span>
             </div>
-            <button type="button" class="mini-btn" data-sched-nextday="${escapeHtml(it.kind)}:${escapeHtml(it.id)}" title="Move to next day">➡️ +1d</button>
-          </article>
+            ${countTag}
+            <div class="cal-cell-pills">
+              ${dayItems.slice(0, maxChips).map((it) => `
+                <span class="cal-mini-chip ${it.done ? 'is-done' : ''}" style="background:${escapeHtml(it.bgHex)}; border-left:4px solid ${escapeHtml(it.accentHex)};">
+                  ${it.importance === 'high' ? '🔥' : (it.importance === 'medium' ? '🎯' : '📌')} ${escapeHtml(it.title.slice(0, compactView ? 10 : 14))}
+                </span>
+              `).join('')}
+              ${dayItems.length > maxChips ? `<span class="cal-more-tag">+${dayItems.length - maxChips}</span>` : ''}
+            </div>
+          </button>
         `;
-      }).join('');
+      }
 
-      agendaListEl.querySelectorAll('[data-sched-toggle]').forEach((b) => {
-        b.addEventListener('click', () => {
-          const [kind, id] = b.dataset.schedToggle.split(':');
-          adapter.toggleItemDone(kind, id);
-          renderAll();
-        });
-      });
-
-      agendaListEl.querySelectorAll('[data-sched-nextday]').forEach((b) => {
-        b.addEventListener('click', () => {
-          const [kind, id] = b.dataset.schedNextday.split(':');
-          const curItem = all.find((x) => x.kind === kind && x.id === id);
-          const nextKey = addDaysKey(curItem?.dateKey || tk, 1);
-          adapter.setItemSchedule(kind, id, nextKey, curItem?.importance);
+      targetGridEl.innerHTML = html;
+      targetGridEl.querySelectorAll('[data-cal-day]').forEach((cell) => {
+        cell.addEventListener('click', () => {
+          selectedDateKey = cell.dataset.calDay;
           renderAll();
         });
       });
     }
 
-    function renderDayInspector(items) {
-      if (!dayInspectorEl) return;
+    function renderDayInspectorInto(containerEl, items, compactView, prefix) {
+      if (!containerEl) return;
       const dayItems = items
         .filter((it) => it.dateKey === selectedDateKey)
-        .filter((it) => filterImp === 'ALL' || it.importance === filterImp)
+        .filter((it) => (compactView ? true : (filterImp === 'ALL' || it.importance === filterImp)))
         .sort((a, b) => Number(a.done) - Number(b.done) || importanceMeta(b.importance).rank - importanceMeta(a.importance).rank);
 
       const dtLabel = formatPrettyDate(selectedDateKey);
-      dayInspectorEl.innerHTML = `
-        <div class="cal-inspector-head">
-          <div>
-            <span class="step-stamp">DAY PLANNER</span>
-            <h3>${escapeHtml(dtLabel)} (${escapeHtml(selectedDateKey)})</h3>
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" class="mini-btn ${filterImp === 'ALL' ? 'active' : ''}" data-cal-imp="ALL">All</button>
-            <button type="button" class="mini-btn ${filterImp === 'high' ? 'active' : ''}" data-cal-imp="high">🔥 High</button>
-            <button type="button" class="mini-btn ${filterImp === 'medium' ? 'active' : ''}" data-cal-imp="medium">🎯 Med</button>
-            <button type="button" class="mini-btn ${filterImp === 'low' ? 'active' : ''}" data-cal-imp="low">📌 Sticky</button>
-          </div>
-        </div>
-
-        <form id="calQuickAddForm" class="cal-quick-add">
-          <input id="calQuickAddInput" class="ask-prompt-input" type="text" placeholder="Add new sticky or big goal directly to ${escapeHtml(dtLabel)}..." required />
-          <select id="calQuickCatSelect" class="select-brutal">
-            <option value="BUILD">🏫 School &amp; Study</option>
-            <option value="CONTENT">🎨 Games &amp; Crafts</option>
-            <option value="PEOPLE">🤝 Friends &amp; Sports</option>
-            <option value="MONEY">🐶 Pets &amp; Chores</option>
-            <option value="LIFE">🧃 Snacks &amp; Breaks</option>
-            <option value="IDEA">🌟 Wild Ideas</option>
-          </select>
-          <select id="calQuickImpSelect" class="select-brutal">
-            <option value="high">🔥 High (Big Note)</option>
-            <option value="medium" selected>🎯 Medium</option>
-            <option value="low">📌 Small Sticky</option>
-          </select>
-          <button type="submit" class="btn btn-lime btn-xs">+ ADD TO DAY</button>
-        </form>
-
-        <div class="cal-day-cards">
-          ${dayItems.length ? dayItems.map((it) => {
-            const imp = importanceMeta(it.importance);
-            return `
-              <article class="cal-day-card ${it.done ? 'is-done' : ''}" style="background:${escapeHtml(it.bgHex)}; border-left:7px solid ${escapeHtml(it.accentHex)};">
-                <div class="cal-day-card-top">
-                  <span class="agenda-imp-pill" style="background:${imp.bg}; color:${imp.color}; border-color:${imp.color};">${imp.label}</span>
-                  <span class="agenda-cat-pill" style="border-color:${escapeHtml(it.accentHex)};">${escapeHtml(it.catLabel)}</span>
-                  <span class="mono-meta">${escapeHtml(it.kind.toUpperCase())}</span>
-                </div>
-                <div class="cal-day-card-body">
-                  <button type="button" class="mini-btn" data-cal-toggle="${escapeHtml(it.kind)}:${escapeHtml(it.id)}">${it.done ? '✓' : '○'}</button>
-                  <strong>${escapeHtml(it.emoji)} ${escapeHtml(it.title)}</strong>
-                </div>
-                <div class="cal-day-card-controls">
-                  <label class="mono-meta" style="font-size:0.7rem;">Move:
-                    <input type="date" class="cal-inline-date" value="${escapeHtml(it.dateKey)}" data-cal-move="${escapeHtml(it.kind)}:${escapeHtml(it.id)}" />
-                  </label>
-                  <button type="button" class="mini-btn" data-cal-boost="${escapeHtml(it.kind)}:${escapeHtml(it.id)}">⬆ Priority</button>
-                </div>
-              </article>
-            `;
-          }).join('') : '<div class="empty-mini">🌟 Nothing scheduled on this day yet — add a task above or click ✨ Auto-Schedule All!</div>'}
+      const filterBar = compactView ? '' : `
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="mini-btn ${filterImp === 'ALL' ? 'active' : ''}" data-cal-imp="ALL">All</button>
+          <button type="button" class="mini-btn ${filterImp === 'high' ? 'active' : ''}" data-cal-imp="high">🔥 High</button>
+          <button type="button" class="mini-btn ${filterImp === 'medium' ? 'active' : ''}" data-cal-imp="medium">🎯 Med</button>
+          <button type="button" class="mini-btn ${filterImp === 'low' ? 'active' : ''}" data-cal-imp="low">📌 Sticky</button>
         </div>
       `;
 
-      dayInspectorEl.querySelectorAll('[data-cal-imp]').forEach((b) => {
+      const formHtml = compactView
+        ? `
+          <form id="${prefix}QuickAddForm" class="hero-cal-quick-add">
+            <input id="${prefix}QuickAddInput" class="ask-prompt-input" type="text" placeholder="Add idea or task to ${escapeHtml(dtLabel)}..." required />
+            <button type="submit" class="btn btn-lime btn-xs">+ ADD</button>
+          </form>
+        `
+        : `
+          <form id="${prefix}QuickAddForm" class="cal-quick-add">
+            <input id="${prefix}QuickAddInput" class="ask-prompt-input" type="text" placeholder="Add new sticky or big goal directly to ${escapeHtml(dtLabel)}..." required />
+            <select id="${prefix}QuickCatSelect" class="select-brutal">
+              <option value="BUILD">🏫 School &amp; Study</option>
+              <option value="CONTENT">🎨 Games &amp; Crafts</option>
+              <option value="PEOPLE">🤝 Friends &amp; Sports</option>
+              <option value="MONEY">🐶 Pets &amp; Chores</option>
+              <option value="LIFE">🧃 Snacks &amp; Breaks</option>
+              <option value="IDEA">🌟 Wild Ideas</option>
+            </select>
+            <select id="${prefix}QuickImpSelect" class="select-brutal">
+              <option value="high">🔥 High (Big Note)</option>
+              <option value="medium" selected>🎯 Medium</option>
+              <option value="low">📌 Small Sticky</option>
+            </select>
+            <button type="submit" class="btn btn-lime btn-xs">+ ADD TO DAY</button>
+          </form>
+        `;
+
+      containerEl.innerHTML = `
+        <div class="cal-inspector-head">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="step-stamp">${compactView ? 'SELECTED DAY' : 'DAY PLANNER'}</span>
+            <strong>${escapeHtml(dtLabel)} (${escapeHtml(selectedDateKey)})</strong>
+            <span class="badge-brutal">${dayItems.length} ${dayItems.length === 1 ? 'item' : 'items'}</span>
+          </div>
+          ${filterBar}
+        </div>
+        ${formHtml}
+        <div class="${compactView ? 'hero-cal-day-list' : 'cal-day-cards'}">
+          ${dayItems.length ? dayItems.map((it) => {
+            const imp = importanceMeta(it.importance);
+            return `
+              <article class="cal-day-card ${compactView ? 'is-compact-row' : ''} ${it.done ? 'is-done' : ''}" style="background:${escapeHtml(it.bgHex)}; border-left:6px solid ${escapeHtml(it.accentHex)};">
+                <div class="cal-day-card-body">
+                  <button type="button" class="mini-btn" data-cal-toggle="${escapeHtml(it.kind)}:${escapeHtml(it.id)}" title="Toggle complete">${it.done ? '✓' : '○'}</button>
+                  <strong class="hero-day-card-title">${escapeHtml(it.emoji)} ${escapeHtml(it.title)}</strong>
+                  <span class="agenda-imp-pill" style="background:${imp.bg}; color:${imp.color}; border-color:${imp.color};">${imp.label}</span>
+                  ${compactView ? '' : `<span class="agenda-cat-pill" style="border-color:${escapeHtml(it.accentHex)};">${escapeHtml(it.catLabel)}</span>`}
+                </div>
+                ${compactView ? '' : `
+                  <div class="cal-day-card-controls">
+                    <label class="mono-meta" style="font-size:0.7rem;">Move:
+                      <input type="date" class="cal-inline-date" value="${escapeHtml(it.dateKey)}" data-cal-move="${escapeHtml(it.kind)}:${escapeHtml(it.id)}" />
+                    </label>
+                    <button type="button" class="mini-btn" data-cal-boost="${escapeHtml(it.kind)}:${escapeHtml(it.id)}">⬆ Priority</button>
+                  </div>
+                `}
+              </article>
+            `;
+          }).join('') : `<div class="empty-mini">🌟 Free day on ${escapeHtml(dtLabel)} — add a task above or let Idea Playground drop one here!</div>`}
+        </div>
+      `;
+
+      containerEl.querySelectorAll('[data-cal-imp]').forEach((b) => {
         b.addEventListener('click', () => {
           filterImp = b.dataset.calImp;
-          renderFullCalendar();
+          renderAll();
         });
       });
 
-      document.getElementById('calQuickAddForm')?.addEventListener('submit', (e) => {
+      document.getElementById(`${prefix}QuickAddForm`)?.addEventListener('submit', (e) => {
         e.preventDefault();
-        const title = document.getElementById('calQuickAddInput')?.value.trim();
-        const cat = document.getElementById('calQuickCatSelect')?.value || 'BUILD';
-        const imp = document.getElementById('calQuickImpSelect')?.value || 'medium';
+        const title = document.getElementById(`${prefix}QuickAddInput`)?.value.trim();
+        const cat = document.getElementById(`${prefix}QuickCatSelect`)?.value || 'BUILD';
+        const imp = document.getElementById(`${prefix}QuickImpSelect`)?.value || 'medium';
         if (!title) return;
         adapter.createScheduledNote({ title, categoryId: cat, importance: imp, dateKey: selectedDateKey });
         renderAll();
       });
 
-      dayInspectorEl.querySelectorAll('[data-cal-toggle]').forEach((b) => {
+      containerEl.querySelectorAll('[data-cal-toggle]').forEach((b) => {
         b.addEventListener('click', () => {
           const [kind, id] = b.dataset.calToggle.split(':');
           adapter.toggleItemDone(kind, id);
@@ -244,18 +272,17 @@
         });
       });
 
-      dayInspectorEl.querySelectorAll('[data-cal-move]').forEach((inp) => {
+      containerEl.querySelectorAll('[data-cal-move]').forEach((inp) => {
         inp.addEventListener('change', () => {
           const [kind, id] = inp.dataset.calMove.split(':');
           if (inp.value) {
             adapter.setItemSchedule(kind, id, inp.value, null);
-            selectedDateKey = inp.value;
-            renderAll();
+            selectDate(inp.value);
           }
         });
       });
 
-      dayInspectorEl.querySelectorAll('[data-cal-boost]').forEach((b) => {
+      containerEl.querySelectorAll('[data-cal-boost]').forEach((b) => {
         b.addEventListener('click', () => {
           const [kind, id] = b.dataset.calBoost.split(':');
           const cur = items.find((x) => x.kind === kind && x.id === id);
@@ -266,66 +293,58 @@
       });
     }
 
-    function renderFullCalendar() {
-      if (!gridEl || !monthLabelEl) return;
-      const items = getItems();
-      const firstOfMonth = new Date(viewYear, viewMonth, 1);
-      const startWeekday = firstOfMonth.getDay(); // 0=Sun..6=Sat
-      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-      const tk = todayKey();
-
-      monthLabelEl.textContent = firstOfMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-
-      const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-      let html = weekdays.map((w) => `<div class="cal-weekday">${w}</div>`).join('');
-
-      for (let blank = 0; blank < startWeekday; blank += 1) {
-        html += '<div class="cal-day-cell is-blank"></div>';
+    function renderHeroCalendar(items) {
+      if (heroCountPillEl) {
+        const open = items.filter((x) => !x.done).length;
+        heroCountPillEl.textContent = `${open} PLANNED`;
       }
+      renderMonthGridInto(heroGridEl, heroMonthLabelEl, items, !calendarExpanded);
+      renderDayInspectorInto(heroDayPanelEl, items, !calendarExpanded, 'heroCal');
+    }
 
-      for (let d = 1; d <= daysInMonth; d += 1) {
-        const key = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const dayItems = items
-          .filter((it) => it.dateKey === key)
-          .sort((a, b) => importanceMeta(b.importance).rank - importanceMeta(a.importance).rank);
-        const topEmoji = dayItems[0]?.emoji || '';
-        const isToday = key === tk;
-        const isSelected = key === selectedDateKey;
+    function renderFullCalendar(items) {
+      const list = items || getItems();
+      renderMonthGridInto(gridEl, monthLabelEl, list, false);
+      renderDayInspectorInto(dayInspectorEl, list, false, 'cal');
+    }
 
-        html += `
-          <button type="button" class="cal-day-cell ${isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''}" data-cal-day="${key}">
-            <div class="cal-cell-head">
-              <span class="cal-cell-num">${d}</span>
-              <span class="cal-cell-emoji">${topEmoji ? escapeHtml(topEmoji) : (isToday ? '☀️' : '')}</span>
-            </div>
-            <div class="cal-cell-pills">
-              ${dayItems.slice(0, 3).map((it) => `
-                <span class="cal-mini-chip ${it.done ? 'is-done' : ''}" style="background:${escapeHtml(it.bgHex)}; border-left:4px solid ${escapeHtml(it.accentHex)};">
-                  ${it.importance === 'high' ? '🔥' : (it.importance === 'medium' ? '🎯' : '📌')} ${escapeHtml(it.title.slice(0, 14))}
-                </span>
-              `).join('')}
-              ${dayItems.length > 3 ? `<span class="cal-more-tag">+${dayItems.length - 3} more</span>` : ''}
-            </div>
-          </button>
-        `;
+    function selectDate(k) {
+      if (!k || !/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
+      selectedDateKey = k;
+      const [y, m] = k.split('-').map(Number);
+      if (y && m) {
+        viewYear = y;
+        viewMonth = m - 1;
       }
+      renderAll();
+    }
 
-      gridEl.innerHTML = html;
-      gridEl.querySelectorAll('[data-cal-day]').forEach((cell) => {
-        cell.addEventListener('click', () => {
-          selectedDateKey = cell.dataset.calDay;
-          renderFullCalendar();
-        });
-      });
+    function stepMonth(delta) {
+      viewMonth += delta;
+      if (viewMonth < 0) { viewMonth = 11; viewYear -= 1; }
+      if (viewMonth > 11) { viewMonth = 0; viewYear += 1; }
+      renderAll();
+    }
 
-      renderDayInspector(items);
+    function jumpToday() {
+      const now = new Date();
+      viewYear = now.getFullYear();
+      viewMonth = now.getMonth();
+      selectedDateKey = todayKey();
+      renderAll();
     }
 
     function renderAll() {
+      syncExpandedChrome();
       const items = getItems();
       if (navCountEl) navCountEl.textContent = String(items.length);
-      renderCompactAgenda();
-      renderFullCalendar();
+      renderHeroCalendar(items);
+      renderFullCalendar(items);
+    }
+
+    function setExpanded(flag) {
+      calendarExpanded = Boolean(flag);
+      renderAll();
     }
 
     function openModal() {
@@ -338,50 +357,29 @@
       if (modal) modal.classList.add('hidden');
     }
 
-    agendaModeBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        agendaMode = btn.dataset.agendaMode || 'today';
-        agendaModeBtns.forEach((b) => b.classList.toggle('active', b === btn));
-        renderCompactAgenda();
-      });
-    });
-
     openBtns.forEach((btn) => btn.addEventListener('click', openModal));
-    agendaCalBtn?.addEventListener('click', openModal);
     closeBtn?.addEventListener('click', closeModal);
     modal?.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 
-    agendaAutoPlanBtn?.addEventListener('click', () => {
+    expandCalBtn?.addEventListener('click', () => {
+      if (global.MindfluxAudio) global.MindfluxAudio.playPop();
+      setExpanded(!calendarExpanded);
+    });
+
+    const handleAutoPlanClick = () => {
       const n = autoScheduleAll();
       if (global.MindfluxAudio) global.MindfluxAudio.playVictory();
-      if (global.MindfluxAppBridge) global.MindfluxAppBridge.showToast(`✨ Scheduled ${n} project & work item(s) across upcoming dates!`);
-    });
+      if (global.MindfluxAppBridge) global.MindfluxAppBridge.showToast(`✨ Scheduled ${n} item(s) across calendar dates!`);
+    };
 
-    autoScheduleBtn?.addEventListener('click', () => {
-      const n = autoScheduleAll();
-      if (global.MindfluxAudio) global.MindfluxAudio.playVictory();
-      if (global.MindfluxAppBridge) global.MindfluxAppBridge.showToast(`✨ Auto-scheduled ${n} item(s) cleanly across the calendar!`);
-    });
-
-    prevMonthBtn?.addEventListener('click', () => {
-      viewMonth -= 1;
-      if (viewMonth < 0) { viewMonth = 11; viewYear -= 1; }
-      renderFullCalendar();
-    });
-
-    nextMonthBtn?.addEventListener('click', () => {
-      viewMonth += 1;
-      if (viewMonth > 11) { viewMonth = 0; viewYear += 1; }
-      renderFullCalendar();
-    });
-
-    todayMonthBtn?.addEventListener('click', () => {
-      const now = new Date();
-      viewYear = now.getFullYear();
-      viewMonth = now.getMonth();
-      selectedDateKey = todayKey();
-      renderFullCalendar();
-    });
+    heroAutoPlanBtn?.addEventListener('click', handleAutoPlanClick);
+    autoScheduleBtn?.addEventListener('click', handleAutoPlanClick);
+    heroPrevBtn?.addEventListener('click', () => stepMonth(-1));
+    prevMonthBtn?.addEventListener('click', () => stepMonth(-1));
+    heroNextBtn?.addEventListener('click', () => stepMonth(1));
+    nextMonthBtn?.addEventListener('click', () => stepMonth(1));
+    heroTodayBtn?.addEventListener('click', jumpToday);
+    todayMonthBtn?.addEventListener('click', jumpToday);
 
     renderAll();
 
@@ -390,9 +388,11 @@
       openModal,
       closeModal,
       autoScheduleAll,
-      selectDate: (k) => { selectedDateKey = k; renderFullCalendar(); },
+      selectDate,
+      setExpanded,
+      isExpanded: () => calendarExpanded,
     };
   }
 
-  global.MindfluxCalendar = { init: initCalendarModule, todayKey, addDaysKey, formatPrettyDate };
+  global.MindfluxCalendar = { init: initCalendarModule, dateKeyFromDate, todayKey, addDaysKey, formatPrettyDate };
 })(window);
