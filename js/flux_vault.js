@@ -35,15 +35,25 @@
 
   function loadVault() {
     try {
-      const arr = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const arr = global.MindfluxCloud?.readScopedJson
+        ? global.MindfluxCloud.readScopedJson(STORAGE_KEY, []).data
+        : JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
       return Array.isArray(arr) ? arr : [];
     } catch (_) {
       return [];
     }
   }
 
+  function writeVaultRaw(list) {
+    const key = global.MindfluxCloud?.scopedStorageKey
+      ? global.MindfluxCloud.scopedStorageKey(STORAGE_KEY)
+      : STORAGE_KEY;
+    localStorage.setItem(key, JSON.stringify(list));
+  }
+
   function saveVault(list) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    writeVaultRaw(list);
+    if (global.MindfluxSync?.schedulePush) global.MindfluxSync.schedulePush();
   }
 
   /**
@@ -436,6 +446,18 @@
       openModal,
       closeModal,
       suggestSaveCompleted,
+      exportData: () => vaultItems,
+      importData(list) {
+        vaultItems = Array.isArray(list) ? list : [];
+        writeVaultRaw(vaultItems);
+        renderItems();
+        updateNavBadge();
+      },
+      reloadFromStorage() {
+        vaultItems = loadVault();
+        renderItems();
+        updateNavBadge();
+      },
       getStats: () => ({
         total: vaultItems.length,
         items: vaultItems,

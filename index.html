@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=IBM+Plex+Mono:wght@500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261227j" />
+  <link rel="stylesheet" href="styles.css?v=20261227k" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -185,24 +185,37 @@
     </div>
 
     <div class="topbar-controls">
-      <div class="stat-pill" title="Your Hero Level and Star XP">
+      <div class="stat-pill stat-pill-hero" title="Your Hero Level, Star XP, and Brainpower clarity score">
         <span id="rankLabel" class="stat-label">🥚 SPARK HATCHLING</span>
         <span id="xpValue" class="stat-value">0 XP</span>
-      </div>
-      <div class="stat-pill stat-pill-lime" title="Brainpower clarity score">
-        <span class="stat-label">BRAINPOWER</span>
+        <span class="stat-sep" aria-hidden="true">•</span>
+        <span class="stat-label">BRAIN</span>
         <span id="clarityValue" class="stat-value">--%</span>
       </div>
 
-      <button id="moodBtn" class="btn btn-cream btn-sm" type="button" title="Switch your energy vibe">
-        ⚡ MEGA ENERGY
-      </button>
-      <button id="breatheBtn" class="btn btn-pastel-ice btn-sm" type="button" title="Guided 4-4-4 breathing to meditate your mind">
-        🧘 MEDITATE MIND
-      </button>
-      <button id="twistBtn" class="btn btn-pastel-ice btn-sm" type="button" title="Roll a surprise idea twist (+1 XP, max 5/day)">
-        🎰 SURPRISE TWIST (5/5)
-      </button>
+      <div class="tools-menu-wrap">
+        <button id="toolsMenuBtn" class="btn btn-pastel-lilac btn-sm" type="button" aria-expanded="false" aria-controls="toolsMenuPopover" title="Energy vibes, breathing, surprise twists &amp; room themes">
+          🧰 BOOSTS &amp; ROOM ▾
+        </button>
+        <div id="toolsMenuPopover" class="tools-menu-popover card-brutal hidden" role="menu">
+          <div class="tools-menu-head">⚡ BOOSTS, VIBES &amp; ROOM CUSTOMIZER</div>
+          <div class="tools-menu-grid">
+            <button id="moodBtn" class="btn btn-cream btn-sm tools-menu-item" type="button" role="menuitem" title="Switch your energy vibe">
+              ⚡ MEGA ENERGY
+            </button>
+            <button id="breatheBtn" class="btn btn-pastel-ice btn-sm tools-menu-item" type="button" role="menuitem" title="Guided 4-4-4 breathing to meditate your mind">
+              🧘 MEDITATE MIND
+            </button>
+            <button id="twistBtn" class="btn btn-pastel-ice btn-sm tools-menu-item" type="button" role="menuitem" title="Roll a surprise idea twist (+1 XP, max 5/day)">
+              🎰 SURPRISE TWIST (5/5)
+            </button>
+            <button id="settingsBtn" class="btn btn-pastel-lilac btn-sm tools-menu-item" type="button" role="menuitem" title="Customize fonts, backgrounds, boards &amp; sticky colors">
+              🎨 COLORS &amp; ROOM
+            </button>
+          </div>
+        </div>
+      </div>
+
       <button id="ambientBtn" class="btn btn-cream btn-sm" type="button" title="Open Lofi, Fire Noise, White Noise &amp; Relaxing Sounds">
         🎧 LOFI &amp; SOUNDS ▾
       </button>
@@ -210,17 +223,14 @@
         <span id="fluxAgentTopIcon" class="fluxbot-top-icon" aria-hidden="true"></span>
         <span>FLUX AGENT</span>
       </button>
-      <button id="settingsBtn" class="btn btn-pastel-lilac btn-sm" type="button">
-        🎨 COLORS &amp; ROOM
-      </button>
-      <button id="exportMdBtn" class="btn btn-yellow btn-sm" type="button">
-        📋 COPY ALL
-      </button>
-      <div class="stat-pill" title="Signed in profile">
+
+      <div class="stat-pill stat-pill-account" title="Signed in profile &amp; per-account sync">
         <span id="topUserBadge" class="stat-label">👤 Explorer</span>
+        <span id="cloudSyncBadge" class="cloud-sync-pill" data-sync-state="local" title="Per-account cloud sync status">☁️ SYNC</span>
         <button id="goHomeBtn" class="mini-btn" type="button" title="Back to Home Page">🏠 HOME</button>
         <button id="signOutBtn" class="mini-btn" type="button" title="Sign Out">🚪 OUT</button>
       </div>
+
       <button id="helpGuideBtn" class="btn btn-lime btn-sm help-q-btn" type="button" title="How to Play / Walkthrough" aria-label="Open walkthrough guide">
         ?
       </button>
@@ -228,35 +238,44 @@
   </header>
 
   <main class="shell">
-    <!-- CONNECTED CREATIVE ECOSYSTEM BAR -->
-    <nav id="ecosystemDock" class="ecosystem-dock" aria-label="MindFlux Creative Ecosystem">
-      <button type="button" class="eco-pill eco-pill-lavender" data-open-ecosystem="capsule">
-        <span>🪐 FLUX CAPSULE</span>
-        <span id="capsuleNavCount" class="eco-pill-badge">0</span>
-      </button>
-      <button type="button" class="eco-pill eco-pill-yellow" data-open-ecosystem="vault">
-        <span class="eco-pill-label"><img src="flux-vault-icon.png" alt="" class="eco-icon-img" /><span>FLUX VAULT</span></span>
-        <span id="vaultNavCount" class="eco-pill-badge">0</span>
-      </button>
-      <button type="button" class="eco-pill eco-pill-mint" data-open-ecosystem="together">
-        <span>🤝 FLUX TOGETHER</span>
-        <span id="togetherNavCount" class="eco-pill-badge">SYNC</span>
-      </button>
-      <button type="button" class="eco-pill eco-pill-pink" data-open-ecosystem="replay">
-        <span>✨ FLUX REPLAY</span>
-        <span class="eco-pill-badge">WRAP</span>
-      </button>
-      <button type="button" class="eco-pill eco-pill-sky" data-open-ecosystem="snap">
-        <span>📸 SNAP &amp; FLUX</span>
-        <span id="snapNavCount" class="eco-pill-badge">0</span>
-      </button>
-      <button type="button" class="eco-pill eco-pill-calendar" data-open-ecosystem="calendar">
-        <span>📅 FLUX CALENDAR</span>
-        <span id="calendarNavCount" class="eco-pill-badge">0</span>
-      </button>
-      <button type="button" id="cloudSetupBtn" class="eco-pill eco-pill-cloud" title="Optional Firebase &amp; Gemini Multimodal Cloud Sync">
-        <span>☁️ CLOUD &amp; AI</span>
-      </button>
+    <!-- CONNECTED CREATIVE ECOSYSTEM BAR (ORGANIZED INTO MODULES & QUICK TOOLS) -->
+    <nav id="ecosystemDock" class="ecosystem-dock card-brutal" aria-label="MindFlux Creative Ecosystem">
+      <div class="eco-group eco-group-modules">
+        <span class="eco-group-label">MODULES</span>
+        <button type="button" class="eco-pill eco-pill-lavender" data-open-ecosystem="capsule">
+          <span>🪐 FLUX CAPSULE</span>
+          <span id="capsuleNavCount" class="eco-pill-badge">0</span>
+        </button>
+        <button type="button" class="eco-pill eco-pill-yellow" data-open-ecosystem="vault">
+          <span class="eco-pill-label"><img src="flux-vault-icon.png" alt="" class="eco-icon-img" /><span>FLUX VAULT</span></span>
+          <span id="vaultNavCount" class="eco-pill-badge">0</span>
+        </button>
+        <button type="button" class="eco-pill eco-pill-mint" data-open-ecosystem="together">
+          <span>🤝 FLUX TOGETHER</span>
+          <span id="togetherNavCount" class="eco-pill-badge">SYNC</span>
+        </button>
+        <button type="button" class="eco-pill eco-pill-pink" data-open-ecosystem="replay">
+          <span>✨ FLUX REPLAY</span>
+          <span class="eco-pill-badge">WRAP</span>
+        </button>
+        <button type="button" class="eco-pill eco-pill-sky" data-open-ecosystem="snap">
+          <span>📸 SNAP &amp; FLUX</span>
+          <span id="snapNavCount" class="eco-pill-badge">0</span>
+        </button>
+        <button type="button" class="eco-pill eco-pill-calendar" data-open-ecosystem="calendar">
+          <span>📅 FLUX CALENDAR</span>
+          <span id="calendarNavCount" class="eco-pill-badge">0</span>
+        </button>
+      </div>
+      <div class="eco-group eco-group-utils">
+        <span class="eco-group-label">TOOLS</span>
+        <button id="exportMdBtn" class="eco-pill eco-pill-util" type="button" title="Copy all stickies, missions &amp; reminders">
+          <span>📋 COPY ALL</span>
+        </button>
+        <button type="button" id="cloudSetupBtn" class="eco-pill eco-pill-cloud" title="Optional Firebase &amp; Gemini Multimodal Cloud Sync">
+          <span>☁️ CLOUD &amp; AI</span>
+        </button>
+      </div>
     </nav>
 
     <!-- SLIGHTLY COMPACT IDEA PLAYGROUND + INLINE EXPANDABLE DAYS CALENDAR -->
@@ -338,6 +357,33 @@
       <div id="heroCalDayPanel" class="hero-cal-day-panel"></div>
     </aside>
     </div>
+
+    <!-- DEDICATED IMPORTANT REMINDERS & DEADLINES SPOTLIGHT -->
+    <section id="remindersSection" class="reminders-spotlight card-brutal" aria-label="Important Scheduled Reminders">
+      <div class="reminders-header">
+        <div class="reminders-title-wrap">
+          <span class="step-stamp step-stamp-coral">IMPORTANT REMINDERS</span>
+          <h2 class="reminders-heading">⏰ Deadlines, Events &amp; Must-Remember Tasks</h2>
+          <span id="remindersCount" class="badge-brutal">0 ACTIVE</span>
+          <span id="remindersOverdueBadge" class="badge-brutal badge-coral hidden">⚠️ 0 OVERDUE</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button id="clearDoneRemindersBtn" class="btn btn-coral btn-xs hidden" type="button">🧹 REMOVE DONE (0)</button>
+          <button id="toggleReminderFormBtn" class="btn btn-lime btn-sm" type="button">+ ADD REMINDER</button>
+        </div>
+      </div>
+
+      <form id="reminderComposerForm" class="note-composer hidden" style="margin-top:10px;">
+        <input id="remTitleInput" type="text" placeholder="Important reminder title (e.g. Dentist, Submit science project)..." maxlength="120" />
+        <input id="remNoteInput" type="text" placeholder="Exact place, room, or details (optional)..." maxlength="140" />
+        <div class="note-composer-controls">
+          <input id="remDateTimeInput" type="datetime-local" class="brutal-select" aria-label="Exact reminder date and time" />
+          <button type="submit" class="btn btn-yellow btn-xs">SET REMINDER</button>
+        </div>
+      </form>
+
+      <div id="remindersList" class="reminders-grid"></div>
+    </section>
 
     <!-- SIDE-BY-SIDE LEFT COLUMN (SCHEDULE + STICKIES/BIG NOTES BELOW) + MASSIVE EXPANDABLE BOARD -->
     <div class="desk-and-board-shell">
@@ -663,28 +709,6 @@
         </div>
       </div>
       <div id="infographicPoster" class="infographic-poster"></div>
-    </section>
-
-    <!-- SCHEDULED REMINDERS PANEL (Exact Date & Time + Remove Done) -->
-    <section id="remindersSection" class="reminders-panel" aria-label="Scheduled reminders">
-      <div class="reminders-header">
-        <span class="mono-meta" style="font-weight:700; color:var(--board-ink, #111);">⏰ SCHEDULED REMINDERS (<span id="remindersCount">0</span>)</span>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button id="clearDoneRemindersBtn" class="btn btn-coral btn-xs hidden" type="button">🧹 REMOVE DONE (0)</button>
-          <button id="toggleReminderFormBtn" class="btn btn-lime btn-xs" type="button">+ REMINDER</button>
-        </div>
-      </div>
-
-      <form id="reminderComposerForm" class="note-composer hidden" style="margin-top:8px;">
-        <input id="remTitleInput" type="text" placeholder="Reminder title (e.g. Dentist, Submit project)..." maxlength="120" />
-        <input id="remNoteInput" type="text" placeholder="Exact place, room, or details (optional)..." maxlength="140" />
-        <div class="note-composer-controls">
-          <input id="remDateTimeInput" type="datetime-local" class="brutal-select" aria-label="Exact reminder date and time" />
-          <button type="submit" class="btn btn-yellow btn-xs">SET REMINDER</button>
-        </div>
-      </form>
-
-      <div id="remindersList" class="reminders-grid"></div>
     </section>
 
     <!-- PHYSICAL WHITEBOARD / CHALKBOARD MARKER TRAY LEDGE -->
@@ -1253,17 +1277,17 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/autocorrect.js"></script>
-  <script src="js/synthesizer.js?v=20261227f"></script>
-  <script src="js/auth_config.js?v=20261227f"></script>
-  <script src="js/cloud_bridge.js?v=20261227f"></script>
-  <script src="js/flux_capsule.js"></script>
-  <script src="js/flux_vault.js"></script>
-  <script src="js/flux_together.js"></script>
-  <script src="js/flux_replay.js"></script>
-  <script src="js/snap_flux.js"></script>
-  <script src="js/flux_calendar.js?v=20261227f"></script>
-  <script src="js/auth_home.js?v=20261227f"></script>
-  <script src="js/app.js?v=20261227f"></script>
-  <script src="js/flux_agent.js?v=20261227g"></script>
+  <script src="js/synthesizer.js?v=20261227k"></script>
+  <script src="js/auth_config.js?v=20261227k"></script>
+  <script src="js/cloud_bridge.js?v=20261227k"></script>
+  <script src="js/flux_capsule.js?v=20261227k"></script>
+  <script src="js/flux_vault.js?v=20261227k"></script>
+  <script src="js/flux_together.js?v=20261227k"></script>
+  <script src="js/flux_replay.js?v=20261227k"></script>
+  <script src="js/snap_flux.js?v=20261227k"></script>
+  <script src="js/flux_calendar.js?v=20261227k"></script>
+  <script src="js/auth_home.js?v=20261227k"></script>
+  <script src="js/app.js?v=20261227k"></script>
+  <script src="js/flux_agent.js?v=20261227k"></script>
 </body>
 </html>

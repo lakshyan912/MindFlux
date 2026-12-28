@@ -74,7 +74,22 @@
     { label: '🚀 SUPER FOCUSED', tip: 'Mission mode ON! Set a timer and earn XP!' },
   ];
 
+  function createDefaultSettings() {
+    return {
+      font: 'fredoka',
+      bg: 'glacier',
+      table: 'warm-oak',
+      board: 'whiteboard',
+      season: 'auto',
+      autoCorrect: true,
+      ambientTrack: 'off',
+      ambientVol: 45,
+      categoryColors: defaultColorsMap(),
+    };
+  }
+
   const state = {
+    updatedAt: 0,
     rawText: '',
     pressCount: 0,
     xp: 0,
@@ -86,17 +101,7 @@
     viewMode: 'board', // 'board' | 'canvas' | 'mindmap' | 'flowchart' | 'infographic'
     activeTheme: 'ALL',
     activeStampTool: 'NONE',
-    settings: {
-      font: 'fredoka',
-      bg: 'glacier',
-      table: 'warm-oak',
-      board: 'whiteboard',
-      season: 'auto',
-      autoCorrect: true,
-      ambientTrack: 'off',
-      ambientVol: 45,
-      categoryColors: defaultColorsMap(),
-    },
+    settings: createDefaultSettings(),
     result: null,
     reminders: [],
     onboardingDone: false,
@@ -153,6 +158,9 @@
     twistBtn: document.getElementById('twistBtn'),
     moodBtn: document.getElementById('moodBtn'),
     breatheBtn: document.getElementById('breatheBtn'),
+    toolsMenuBtn: document.getElementById('toolsMenuBtn'),
+    toolsMenuPopover: document.getElementById('toolsMenuPopover'),
+    cloudSyncBadge: document.getElementById('cloudSyncBadge'),
     breatheModal: document.getElementById('breatheModal'),
     closeBreatheBtn: document.getElementById('closeBreatheBtn'),
     breatheOrb: document.getElementById('breatheOrb'),
@@ -252,7 +260,9 @@
     tableOptions: document.getElementById('tableOptions'),
     boardOptions: document.getElementById('boardOptions'),
     openBoardSettingsBtn: document.getElementById('openBoardSettingsBtn'),
+    remindersSection: document.getElementById('remindersSection'),
     remindersCount: document.getElementById('remindersCount'),
+    remindersOverdueBadge: document.getElementById('remindersOverdueBadge'),
     clearDoneRemindersBtn: document.getElementById('clearDoneRemindersBtn'),
     toggleReminderFormBtn: document.getElementById('toggleReminderFormBtn'),
     reminderComposerForm: document.getElementById('reminderComposerForm'),
@@ -338,81 +348,157 @@
 
   let isShowcaseRunning = false;
 
-  function saveState() {
+  function hasMeaningfulStateData(obj) {
+    if (!obj || typeof obj !== 'object') return false;
+    return Boolean(
+      (Array.isArray(obj.stickies) && obj.stickies.length > 0)
+      || (Array.isArray(obj.reminders) && obj.reminders.length > 0)
+      || (obj.rawText && String(obj.rawText).trim())
+      || obj.result
+      || (Number(obj.xp) || 0) > 0
+      || (Number(obj.pressCount) || 0) > 0
+    );
+  }
+
+  function resetStateToDefaults() {
+    state.updatedAt = 0;
+    state.rawText = '';
+    state.pressCount = 0;
+    state.xp = 0;
+    state.twistDaily = { dateKey: '', count: 0 };
+    state.moodIdx = 0;
+    state.flashcardIdx = 0;
+    state.flashcardFlipped = false;
+    state.soundEnabled = true;
+    state.viewMode = 'board';
+    state.activeTheme = 'ALL';
+    state.activeStampTool = 'NONE';
+    state.settings = createDefaultSettings();
+    state.result = null;
+    state.reminders = [];
+    state.onboardingDone = false;
+    state.onboardingStep = 0;
+    state.expandedTextIds = new Set();
+    state.deskExpanded = false;
+    state.boardExpanded = false;
+    state.fluxSaveMode = 'board';
+    state.deskSearch = '';
+    state.deskFilter = 'ALL';
+    state.stickies = [];
+    state.deskPositions = {};
+    state.zCounter = 10;
+    state.activityLog = [];
+  }
+
+  function serializeStatePayload() {
+    return {
+      updatedAt: Number(state.updatedAt) || 0,
+      rawText: state.rawText,
+      pressCount: state.pressCount,
+      xp: state.xp,
+      twistDaily: state.twistDaily,
+      soundEnabled: state.soundEnabled,
+      viewMode: state.viewMode,
+      activeTheme: state.activeTheme,
+      settings: state.settings,
+      result: state.result,
+      reminders: state.reminders,
+      stickies: state.stickies,
+      onboardingDone: state.onboardingDone,
+      deskPositions: state.deskPositions,
+      activityLog: (state.activityLog || []).slice(0, 400),
+    };
+  }
+
+  function writeStateRaw(payload) {
+    const key = window.MindfluxCloud?.scopedStorageKey
+      ? window.MindfluxCloud.scopedStorageKey(STORAGE_KEY)
+      : STORAGE_KEY;
+    localStorage.setItem(key, JSON.stringify(payload));
+  }
+
+  function applySavedStateObject(saved) {
+    if (!saved || typeof saved !== 'object') return;
+    state.rawText = saved.rawText || '';
+    state.pressCount = Number(saved.pressCount) || 0;
+    state.xp = Number(saved.xp) || 0;
+    if (saved.twistDaily && typeof saved.twistDaily === 'object') {
+      state.twistDaily = {
+        dateKey: String(saved.twistDaily.dateKey || ''),
+        count: Math.max(0, Number(saved.twistDaily.count) || 0),
+      };
+    }
+    state.soundEnabled = saved.soundEnabled !== undefined ? Boolean(saved.soundEnabled) : true;
+    state.viewMode = saved.viewMode === 'calendar' ? 'board' : (saved.viewMode || 'board');
+    state.activeTheme = saved.activeTheme || 'ALL';
+    if (saved.settings) {
+      const validBgs = new Set(BG_OPTIONS.map((b) => b.id));
+      const validTables = new Set(TABLE_OPTIONS.map((t) => t.id));
+      const validBoards = new Set(BOARD_OPTIONS.map((b) => b.id));
+      const legacyColors = { BUILD: '#CFE8FF', CONTENT: '#E3D5FF', PEOPLE: '#D4E4FF', MONEY: '#D9F9EC', LIFE: '#D8F6D0', IDEA: '#EAEAF8' };
+      const loadedCols = saved.settings.categoryColors || {};
+      const migratedCols = { ...defaultColorsMap() };
+      Object.keys(migratedCols).forEach((k) => {
+        if (loadedCols[k] && loadedCols[k].toUpperCase() !== legacyColors[k]) {
+          migratedCols[k] = loadedCols[k];
+        }
+      });
+      state.settings = {
+        font: saved.settings.font || 'fredoka',
+        bg: validBgs.has(saved.settings.bg) ? saved.settings.bg : 'glacier',
+        table: validTables.has(saved.settings.table) ? saved.settings.table : 'warm-oak',
+        board: validBoards.has(saved.settings.board) ? saved.settings.board : 'whiteboard',
+        season: saved.settings.season || 'auto',
+        autoCorrect: saved.settings.autoCorrect !== undefined ? Boolean(saved.settings.autoCorrect) : true,
+        ambientTrack: saved.settings.ambientTrack || 'off',
+        ambientVol: Number(saved.settings.ambientVol) || 45,
+        categoryColors: migratedCols,
+      };
+    }
+    state.result = saved.result || null;
+    if (Array.isArray(saved.reminders)) {
+      state.reminders = saved.reminders;
+    }
+    if (Array.isArray(saved.stickies)) {
+      state.stickies = saved.stickies;
+    }
+    state.onboardingDone = Boolean(saved.onboardingDone);
+    state.deskPositions = saved.deskPositions || {};
+    if (Array.isArray(saved.activityLog)) {
+      state.activityLog = saved.activityLog;
+    }
+    const ts = Number(saved.updatedAt) || 0;
+    state.updatedAt = ts > 0 ? ts : (hasMeaningfulStateData(saved) ? 1 : 0);
+  }
+
+  function saveState(opts = {}) {
     if (isShowcaseRunning) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        rawText: state.rawText,
-        pressCount: state.pressCount,
-        xp: state.xp,
-        twistDaily: state.twistDaily,
-        soundEnabled: state.soundEnabled,
-        viewMode: state.viewMode,
-        activeTheme: state.activeTheme,
-        settings: state.settings,
-        result: state.result,
-        reminders: state.reminders,
-        stickies: state.stickies,
-        onboardingDone: state.onboardingDone,
-        deskPositions: state.deskPositions,
-        activityLog: (state.activityLog || []).slice(0, 400),
-      }));
+      if (!opts.skipTimestampBump) {
+        state.updatedAt = Date.now();
+      }
+      writeStateRaw(serializeStatePayload());
+      if (!opts.skipCloudPush && window.MindfluxSync?.schedulePush) {
+        window.MindfluxSync.schedulePush();
+      }
     } catch (_) {}
   }
 
   function loadState() {
+    resetStateToDefaults();
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const saved = JSON.parse(raw);
-      state.rawText = saved.rawText || '';
-      state.pressCount = Number(saved.pressCount) || 0;
-      state.xp = Number(saved.xp) || 0;
-      if (saved.twistDaily && typeof saved.twistDaily === 'object') {
-        state.twistDaily = {
-          dateKey: String(saved.twistDaily.dateKey || ''),
-          count: Math.max(0, Number(saved.twistDaily.count) || 0),
-        };
+      let saved = null;
+      if (window.MindfluxCloud?.readScopedJson) {
+        const res = window.MindfluxCloud.readScopedJson(STORAGE_KEY, null);
+        saved = res?.data || null;
+        if (res?.fromLegacy && saved) {
+          window.MindfluxCloud.markLegacyMigrated?.();
+        }
+      } else {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        saved = raw ? JSON.parse(raw) : null;
       }
-      state.soundEnabled = saved.soundEnabled !== undefined ? Boolean(saved.soundEnabled) : true;
-      state.viewMode = saved.viewMode === 'calendar' ? 'board' : (saved.viewMode || 'board');
-      state.activeTheme = saved.activeTheme || 'ALL';
-      if (saved.settings) {
-        const validBgs = new Set(BG_OPTIONS.map((b) => b.id));
-        const validTables = new Set(TABLE_OPTIONS.map((t) => t.id));
-        const validBoards = new Set(BOARD_OPTIONS.map((b) => b.id));
-        const legacyColors = { BUILD: '#CFE8FF', CONTENT: '#E3D5FF', PEOPLE: '#D4E4FF', MONEY: '#D9F9EC', LIFE: '#D8F6D0', IDEA: '#EAEAF8' };
-        const loadedCols = saved.settings.categoryColors || {};
-        const migratedCols = { ...defaultColorsMap() };
-        Object.keys(migratedCols).forEach((k) => {
-          if (loadedCols[k] && loadedCols[k].toUpperCase() !== legacyColors[k]) {
-            migratedCols[k] = loadedCols[k];
-          }
-        });
-        state.settings = {
-          font: saved.settings.font || 'fredoka',
-          bg: validBgs.has(saved.settings.bg) ? saved.settings.bg : 'glacier',
-          table: validTables.has(saved.settings.table) ? saved.settings.table : 'warm-oak',
-          board: validBoards.has(saved.settings.board) ? saved.settings.board : 'whiteboard',
-          season: saved.settings.season || 'auto',
-          autoCorrect: saved.settings.autoCorrect !== undefined ? Boolean(saved.settings.autoCorrect) : true,
-          ambientTrack: saved.settings.ambientTrack || 'off',
-          ambientVol: Number(saved.settings.ambientVol) || 45,
-          categoryColors: migratedCols,
-        };
-      }
-      state.result = saved.result || null;
-      if (Array.isArray(saved.reminders)) {
-        state.reminders = saved.reminders;
-      }
-      if (Array.isArray(saved.stickies)) {
-        state.stickies = saved.stickies;
-      }
-      state.onboardingDone = Boolean(saved.onboardingDone);
-      state.deskPositions = saved.deskPositions || {};
-      if (Array.isArray(saved.activityLog)) {
-        state.activityLog = saved.activityLog;
-      }
+      applySavedStateObject(saved);
     } catch (_) {}
   }
 
@@ -2454,7 +2540,13 @@
 
     const doneCount = state.reminders.filter((r) => r.done).length;
     const activeCount = state.reminders.length - doneCount;
+    const overdueCount = state.reminders.filter((r) => !r.done && new Date(r.dueAt).getTime() < Date.now()).length;
     el.remindersCount.textContent = `${activeCount} ACTIVE`;
+
+    if (el.remindersOverdueBadge) {
+      el.remindersOverdueBadge.classList.toggle('hidden', overdueCount === 0);
+      el.remindersOverdueBadge.textContent = `⚠️ ${overdueCount} OVERDUE`;
+    }
 
     if (el.clearDoneRemindersBtn) {
       el.clearDoneRemindersBtn.classList.toggle('hidden', doneCount === 0);
@@ -2472,11 +2564,16 @@
       return;
     }
 
-    el.remindersList.innerHTML = state.reminders.map((rem) => {
+    const sortedReminders = [...state.reminders].sort((a, b) => {
+      if (Boolean(a.done) !== Boolean(b.done)) return a.done ? 1 : -1;
+      return new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime();
+    });
+
+    el.remindersList.innerHTML = sortedReminders.map((rem) => {
       const exactText = formatExactDateTime(rem.dueAt);
       const isPast = !rem.done && new Date(rem.dueAt).getTime() < Date.now();
       return `
-        <article class="reminder-card ${rem.done ? 'done' : ''}" data-rem-id="${rem.id}">
+        <article class="reminder-card ${rem.done ? 'done' : ''} ${isPast ? 'overdue' : ''}" data-rem-id="${rem.id}">
           <button type="button" class="reminder-check-btn ${rem.done ? 'checked' : ''}" data-rem-toggle="${rem.id}" aria-label="Toggle reminder done">
             ${rem.done ? '✓' : '○'}
           </button>
@@ -3379,6 +3476,31 @@
       });
     }
 
+    if (el.toolsMenuBtn && el.toolsMenuPopover) {
+      const setToolsMenuOpen = (open) => {
+        el.toolsMenuPopover.classList.toggle('hidden', !open);
+        el.toolsMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      };
+      el.toolsMenuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        AudioFX.playClick();
+        setToolsMenuOpen(el.toolsMenuPopover.classList.contains('hidden'));
+      });
+      document.addEventListener('click', (e) => {
+        if (!el.toolsMenuPopover.classList.contains('hidden')
+          && !el.toolsMenuPopover.contains(e.target)
+          && !el.toolsMenuBtn.contains(e.target)) {
+          setToolsMenuOpen(false);
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') setToolsMenuOpen(false);
+      });
+      [el.moodBtn, el.breatheBtn, el.settingsBtn].forEach((btn) => {
+        btn?.addEventListener('click', () => setToolsMenuOpen(false));
+      });
+    }
+
     el.settingsBtn.addEventListener('click', () => {
       AudioFX.playClick();
       renderSettingsModal();
@@ -4229,6 +4351,235 @@
     };
   }
 
+  let activeCloudAuth = null;
+  let initialPullCompletedUid = '';
+  let cloudSyncTimer = null;
+  let activeSyncPromise = null;
+
+  function updateCloudSyncBadge(label, titleText, mode = 'local') {
+    if (!el.cloudSyncBadge) return;
+    el.cloudSyncBadge.textContent = label;
+    if (titleText) el.cloudSyncBadge.title = titleText;
+    el.cloudSyncBadge.dataset.syncState = mode;
+  }
+
+  function collectFullCloudSnapshot() {
+    const appPayload = serializeStatePayload();
+    const capsules = capsuleApi?.exportData ? capsuleApi.exportData() : [];
+    const vault = vaultApi?.exportData ? vaultApi.exportData() : [];
+    const snaps = snapApi?.exportData ? snapApi.exportData() : [];
+    const updatedAt = Math.max(Number(state.updatedAt) || 0, Number(appPayload.updatedAt) || 0);
+    return {
+      schemaVersion: 1,
+      updatedAt,
+      appState: appPayload,
+      capsules: Array.isArray(capsules) ? capsules : [],
+      vault: Array.isArray(vault) ? vault : [],
+      snaps: Array.isArray(snaps) ? snaps : [],
+    };
+  }
+
+  function hasMeaningfulCloudSnapshot(snap) {
+    if (!snap || typeof snap !== 'object') return false;
+    return Boolean(
+      hasMeaningfulStateData(snap.appState)
+      || (Array.isArray(snap.capsules) && snap.capsules.length > 0)
+      || (Array.isArray(snap.vault) && snap.vault.length > 0)
+      || (Array.isArray(snap.snaps) && snap.snaps.length > 0)
+    );
+  }
+
+  function applyFullCloudSnapshot(snap, email) {
+    if (!snap || typeof snap !== 'object') return;
+    const cloud = window.MindfluxCloud;
+    if (cloud?.setActiveAccount && email) cloud.setActiveAccount(email);
+
+    if (snap.appState && typeof snap.appState === 'object') {
+      const mergedApp = {
+        ...snap.appState,
+        updatedAt: Math.max(Number(snap.updatedAt) || 0, Number(snap.appState.updatedAt) || 0) || Date.now(),
+      };
+      writeStateRaw(mergedApp);
+      loadState();
+      if (el.dumpInput) el.dumpInput.value = state.rawText;
+      updateWordCounter();
+      applyAutoCorrect();
+    }
+    if (Array.isArray(snap.capsules) && capsuleApi?.importData) {
+      capsuleApi.importData(snap.capsules);
+    }
+    if (Array.isArray(snap.vault) && vaultApi?.importData) {
+      vaultApi.importData(snap.vault);
+    }
+    if (Array.isArray(snap.snaps) && snapApi?.importData) {
+      snapApi.importData(snap.snaps);
+    }
+    renderAll();
+    calendarApi?.render?.();
+  }
+
+  async function runCloudSyncCycle(mode = 'pull_or_push') {
+    const authUser = activeCloudAuth;
+    const cloud = window.MindfluxCloud;
+    if (!authUser || !cloud?.firestoreGetUserDoc) return { ok: false, reason: 'no_auth' };
+
+    const cfg = cloud.getCloudConfig();
+    const projectId = cloud.extractFirebaseProjectId(cfg.firebaseAuthDomain, cfg.firebaseProjectId);
+    const apiKey = cfg.firebaseApiKey;
+    if (!projectId || !apiKey) return { ok: false, reason: 'no_firebase_config' };
+
+    let idToken = authUser.idToken || '';
+    try {
+      if (typeof authUser.getToken === 'function') {
+        idToken = await authUser.getToken();
+      }
+    } catch (_) {}
+    if (!idToken) return { ok: false, reason: 'no_token' };
+
+    updateCloudSyncBadge('☁️ SYNCING...', `Syncing saved workspace for ${authUser.email}`, 'syncing');
+
+    const localSnap = collectFullCloudSnapshot();
+    const localHas = hasMeaningfulCloudSnapshot(localSnap);
+    const localUpdated = Number(localSnap.updatedAt) || (localHas ? 1 : 0);
+
+    if (mode === 'push') {
+      if (initialPullCompletedUid !== authUser.uid) {
+        mode = 'pull_or_push';
+      } else {
+        const ts = Math.max(localUpdated, Date.now());
+        state.updatedAt = ts;
+        writeStateRaw(serializeStatePayload());
+        const pushSnap = collectFullCloudSnapshot();
+        pushSnap.updatedAt = ts;
+        const savedRes = await cloud.firestoreSaveUserDoc({
+          projectId,
+          apiKey,
+          uid: authUser.uid,
+          idToken,
+          email: authUser.email,
+          updatedAt: ts,
+          payload: pushSnap,
+        });
+        if (savedRes.ok) {
+          updateCloudSyncBadge('☁️ SYNCED', `Saved to ${authUser.email} across all your devices`, 'synced');
+        } else {
+          updateCloudSyncBadge('⚠️ RETRY SYNC', `Cloud sync failed (${savedRes.reason}) — saved locally`, 'error');
+        }
+        return savedRes;
+      }
+    }
+
+    const remote = await cloud.firestoreGetUserDoc({
+      projectId,
+      apiKey,
+      uid: authUser.uid,
+      idToken,
+    });
+    if (!remote.ok) {
+      updateCloudSyncBadge('⚠️ SYNC OFFLINE', `Could not reach cloud for ${authUser.email} (${remote.reason})`, 'error');
+      return remote;
+    }
+
+    initialPullCompletedUid = authUser.uid;
+    const remoteHas = remote.exists && hasMeaningfulCloudSnapshot(remote.payload);
+    const shouldPullRemote = remote.exists && remote.payload && (
+      remote.updatedAt > localUpdated || (!localHas && remoteHas)
+    );
+
+    if (shouldPullRemote) {
+      applyFullCloudSnapshot(remote.payload, authUser.email);
+      updateCloudSyncBadge('☁️ SYNCED', `Synced & restored for ${authUser.email}`, 'synced');
+      if (!localHas) {
+        showToast(`☁️ Restored saved workspace for ${authUser.email}!`);
+      }
+      return { ok: true, action: 'pulled', updatedAt: remote.updatedAt };
+    }
+
+    if (localHas && (!remote.exists || localUpdated > remote.updatedAt)) {
+      const ts = Math.max(localUpdated, Date.now());
+      state.updatedAt = ts;
+      writeStateRaw(serializeStatePayload());
+      const pushSnap = collectFullCloudSnapshot();
+      pushSnap.updatedAt = ts;
+      const savedRes = await cloud.firestoreSaveUserDoc({
+        projectId,
+        apiKey,
+        uid: authUser.uid,
+        idToken,
+        email: authUser.email,
+        updatedAt: ts,
+        payload: pushSnap,
+      });
+      if (savedRes.ok) {
+        updateCloudSyncBadge('☁️ SYNCED', `Saved to ${authUser.email} across all your devices`, 'synced');
+      } else {
+        updateCloudSyncBadge('⚠️ RETRY SYNC', `Cloud save failed (${savedRes.reason}) — saved locally`, 'error');
+      }
+      return savedRes;
+    }
+
+    updateCloudSyncBadge('☁️ SYNCED', `Cloud sync active for ${authUser.email}`, 'synced');
+    return { ok: true, action: 'up_to_date' };
+  }
+
+  function queueCloudSyncRun(mode) {
+    activeSyncPromise = (activeSyncPromise || Promise.resolve())
+      .catch(() => {})
+      .then(() => runCloudSyncCycle(mode));
+    return activeSyncPromise;
+  }
+
+  window.MindfluxSync = {
+    onFirebaseUser(fbAuthInfo) {
+      if (!fbAuthInfo?.uid || !fbAuthInfo?.email) return Promise.resolve({ ok: false });
+      const normalized = window.MindfluxCloud?.normalizeAccountEmail
+        ? window.MindfluxCloud.normalizeAccountEmail(fbAuthInfo.email)
+        : fbAuthInfo.email.toLowerCase();
+      window.MindfluxCloud?.setActiveAccount?.(normalized);
+      activeCloudAuth = {
+        uid: fbAuthInfo.uid,
+        email: normalized,
+        idToken: fbAuthInfo.idToken || '',
+        getToken: fbAuthInfo.getToken,
+      };
+      return queueCloudSyncRun('pull_or_push');
+    },
+    onSignedOut() {
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = null;
+      activeCloudAuth = null;
+      initialPullCompletedUid = '';
+      updateCloudSyncBadge('💾 LOCAL', 'Sign in to sync your desk across devices', 'local');
+    },
+    schedulePush() {
+      if (!activeCloudAuth) return;
+      clearTimeout(cloudSyncTimer);
+      updateCloudSyncBadge('☁️ SAVING...', `Saving to ${activeCloudAuth.email}...`, 'syncing');
+      cloudSyncTimer = setTimeout(() => {
+        cloudSyncTimer = null;
+        queueCloudSyncRun('push');
+      }, 650);
+    },
+    flushNow() {
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = null;
+      if (!activeCloudAuth) return Promise.resolve({ ok: false });
+      return queueCloudSyncRun('push');
+    },
+  };
+
+  function reloadWorkspaceForAccountChange() {
+    loadState();
+    if (el.dumpInput) el.dumpInput.value = state.rawText;
+    updateWordCounter();
+    applyAutoCorrect();
+    capsuleApi?.reloadFromStorage?.();
+    vaultApi?.reloadFromStorage?.();
+    snapApi?.reloadFromStorage?.();
+    renderAll();
+    calendarApi?.render?.();
+  }
+
   function init() {
     loadState();
     bindEvents();
@@ -4247,6 +4598,13 @@
     setupCloudModal();
     applyAutoCorrect();
 
+    let lastSessionEmail = window.MindfluxCloud?.getActiveAccountEmail?.() || '';
+    if (!lastSessionEmail) {
+      updateCloudSyncBadge('💾 LOCAL', 'Sign in to save & sync across devices', 'local');
+    } else {
+      updateCloudSyncBadge('☁️ CONNECTING...', `Connecting cloud sync for ${lastSessionEmail}`, 'syncing');
+    }
+
     let capMatchTimer = null;
     if (el.dumpInput && capsuleApi) {
       el.dumpInput.addEventListener('input', () => {
@@ -4257,8 +4615,29 @@
       });
     }
 
+    window.addEventListener('pagehide', () => {
+      window.MindfluxSync?.flushNow?.();
+    });
+
     if (window.MindfluxAuthHome) {
       authHomeApi = window.MindfluxAuthHome.init((session, isWorkVisible) => {
+        const nextEmail = window.MindfluxCloud?.normalizeAccountEmail
+          ? window.MindfluxCloud.normalizeAccountEmail(session?.email || '')
+          : String(session?.email || '').trim().toLowerCase();
+        if (nextEmail !== lastSessionEmail) {
+          lastSessionEmail = nextEmail;
+          window.MindfluxCloud?.setActiveAccount?.(nextEmail);
+          reloadWorkspaceForAccountChange();
+          if (!nextEmail) {
+            window.MindfluxSync?.onSignedOut?.();
+          } else if (!activeCloudAuth || activeCloudAuth.email !== nextEmail) {
+            if (session?.uid) {
+              updateCloudSyncBadge('☁️ CONNECTING...', `Connecting cloud sync for ${nextEmail}`, 'syncing');
+            } else {
+              updateCloudSyncBadge('💾 ACCOUNT LOCAL', `Saved to ${nextEmail} on this browser — sign in with Google/Firebase Email to sync across devices`, 'local');
+            }
+          }
+        }
         if (isWorkVisible && !state.onboardingDone) {
           openOnboarding(0);
         }

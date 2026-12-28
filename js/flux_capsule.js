@@ -36,15 +36,25 @@
 
   function loadCapsules() {
     try {
-      const arr = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const arr = global.MindfluxCloud?.readScopedJson
+        ? global.MindfluxCloud.readScopedJson(STORAGE_KEY, []).data
+        : JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
       return Array.isArray(arr) ? arr : [];
     } catch (_) {
       return [];
     }
   }
 
+  function writeCapsulesRaw(list) {
+    const key = global.MindfluxCloud?.scopedStorageKey
+      ? global.MindfluxCloud.scopedStorageKey(STORAGE_KEY)
+      : STORAGE_KEY;
+    localStorage.setItem(key, JSON.stringify(list));
+  }
+
   function saveCapsules(list) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    writeCapsulesRaw(list);
+    if (global.MindfluxSync?.schedulePush) global.MindfluxSync.schedulePush();
   }
 
   function formatCountdown(targetIso) {
@@ -368,6 +378,18 @@
       openModal,
       closeModal,
       checkConnectionsForText,
+      exportData: () => capsules,
+      importData(list) {
+        capsules = Array.isArray(list) ? list : [];
+        writeCapsulesRaw(capsules);
+        renderList();
+        updateNavBadge();
+      },
+      reloadFromStorage() {
+        capsules = loadCapsules();
+        renderList();
+        updateNavBadge();
+      },
       getStats: () => ({
         total: capsules.length,
         opened: capsules.filter((c) => c.opened).length,

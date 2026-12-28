@@ -51,10 +51,16 @@
   function saveSession(user) {
     if (!user) {
       localStorage.removeItem(SESSION_KEY);
+      if (global.MindfluxCloud?.setActiveAccount) {
+        global.MindfluxCloud.setActiveAccount('');
+      }
       return;
     }
     localStorage.setItem(SESSION_KEY, JSON.stringify(user));
     if (global.MindfluxCloud) {
+      if (global.MindfluxCloud.setActiveAccount) {
+        global.MindfluxCloud.setActiveAccount(user.email || '');
+      }
       const cfg = global.MindfluxCloud.getCloudConfig();
       global.MindfluxCloud.saveCloudConfig({ ...cfg, memberName: user.name || cfg.memberName });
     }
@@ -238,6 +244,7 @@
       session = {
         name: String(user.name || 'Creator').trim(),
         email: String(user.email || '').trim().toLowerCase(),
+        uid: user.uid || '',
         provider: user.provider || 'email',
         avatar: user.avatar || '🚀',
         picture: user.picture || '',
@@ -356,6 +363,7 @@
           completeSignIn({
             name: u.displayName || (u.email ? u.email.split('@')[0] : 'Google Creator'),
             email: u.email || 'google-user@mindflux.local',
+            uid: u.uid || '',
             provider: 'firebase-google',
             avatar: '🔵',
             picture: u.photoURL || '',
@@ -463,20 +471,39 @@
             completeSignIn({
               name: ru.displayName || ru.email.split('@')[0],
               email: ru.email,
+              uid: ru.uid || '',
               provider: 'firebase-google',
               avatar: '🔵',
               picture: ru.photoURL || '',
             });
           }
-          auth.onAuthStateChanged((fbUser) => {
-            if (fbUser && fbUser.email && !session) {
-              completeSignIn({
-                name: fbUser.displayName || fbUser.email.split('@')[0],
-                email: fbUser.email,
-                provider: 'firebase',
-                avatar: '🔵',
-                picture: fbUser.photoURL || '',
-              });
+          auth.onAuthStateChanged(async (fbUser) => {
+            if (fbUser && fbUser.email) {
+              const fbEmail = fbUser.email.toLowerCase();
+              if (!session || session.email !== fbEmail) {
+                completeSignIn({
+                  name: fbUser.displayName || fbUser.email.split('@')[0],
+                  email: fbUser.email,
+                  uid: fbUser.uid || '',
+                  provider: 'firebase',
+                  avatar: '🔵',
+                  picture: fbUser.photoURL || '',
+                });
+              } else if (fbUser.uid && session.uid !== fbUser.uid) {
+                session.uid = fbUser.uid;
+                saveSession(session);
+              }
+              if (global.MindfluxSync?.onFirebaseUser) {
+                try {
+                  const idToken = await fbUser.getIdToken();
+                  global.MindfluxSync.onFirebaseUser({
+                    uid: fbUser.uid,
+                    email: fbUser.email,
+                    idToken,
+                    getToken: () => fbUser.getIdToken(),
+                  });
+                } catch (_) {}
+              }
             }
           });
         } catch (_) {}
@@ -620,13 +647,14 @@
           if (authMode === 'signup') {
             const cred = await auth.createUserWithEmailAndPassword(email, password);
             if (cred.user && fullName) await cred.user.updateProfile({ displayName: fullName });
-            completeSignIn({ name: fullName, email, provider: 'firebase-email', avatar: '🌟' });
+            completeSignIn({ name: fullName, email, uid: cred.user?.uid || '', provider: 'firebase-email', avatar: '🌟' });
           } else {
             const cred = await auth.signInWithEmailAndPassword(email, password);
             const u = cred.user;
             completeSignIn({
               name: u.displayName || email.split('@')[0],
               email: u.email || email,
+              uid: u.uid || '',
               provider: 'firebase-email',
               avatar: '🚀',
             });
@@ -720,8 +748,11 @@
       applyPageVisibility(false);
     });
 
-    signOutBtn?.addEventListener('click', () => {
+    signOutBtn?.addEventListener('click', async () => {
       if (global.MindfluxAudio) global.MindfluxAudio.playClick();
+      try {
+        if (global.MindfluxSync?.flushNow) await global.MindfluxSync.flushNow();
+      } catch (_) {}
       if (supabaseClientInstance) {
         supabaseClientInstance.auth.signOut().catch(() => {});
       }
@@ -733,6 +764,7 @@
       }
       session = null;
       saveSession(null);
+      global.MindfluxSync?.onSignedOut?.();
       setAuthMode('signin');
       applyPageVisibility(true);
     });

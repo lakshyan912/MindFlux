@@ -260,6 +260,176 @@
     }
   }
 
+  const AUTH_SESSION_KEY = 'mindflux_auth_session_v1';
+  const LEGACY_MIGRATED_KEY = 'mindflux_legacy_migrated_v1';
+  let activeAccountEmail = '';
+
+  function normalizeAccountEmail(email) {
+    return String(email || '').trim().toLowerCase();
+  }
+
+  function readSessionEmailFromStorage() {
+    try {
+      const raw = localStorage.getItem(AUTH_SESSION_KEY);
+      if (!raw) return '';
+      const parsed = JSON.parse(raw);
+      return normalizeAccountEmail(parsed?.email);
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function setActiveAccount(email) {
+    activeAccountEmail = normalizeAccountEmail(email);
+    return activeAccountEmail;
+  }
+
+  function getActiveAccountEmail() {
+    if (activeAccountEmail) return activeAccountEmail;
+    return readSessionEmailFromStorage();
+  }
+
+  function scopedStorageKey(baseKey, emailOverride) {
+    const email = normalizeAccountEmail(
+      emailOverride !== undefined ? emailOverride : getActiveAccountEmail()
+    );
+    if (!email) return baseKey;
+    const slug = email.replace(/[^a-z0-9@._-]/g, '_');
+    return `${baseKey}::acct::${slug}`;
+  }
+
+  function readScopedJson(baseKey, fallback = null, emailOverride) {
+    const key = scopedStorageKey(baseKey, emailOverride);
+    try {
+      const scopedRaw = localStorage.getItem(key);
+      if (scopedRaw !== null) {
+        return { data: JSON.parse(scopedRaw), fromLegacy: false, key };
+      }
+      // Migrate unscoped legacy localStorage once into the first signed-in account on this browser
+      if (key !== baseKey && !localStorage.getItem(LEGACY_MIGRATED_KEY)) {
+        const legacyRaw = localStorage.getItem(baseKey);
+        if (legacyRaw !== null) {
+          const parsedLegacy = JSON.parse(legacyRaw);
+          localStorage.setItem(key, legacyRaw);
+          return { data: parsedLegacy, fromLegacy: true, key };
+        }
+      }
+    } catch (_) {}
+    return { data: fallback, fromLegacy: false, key };
+  }
+
+  function markLegacyMigrated() {
+    try {
+      localStorage.setItem(LEGACY_MIGRATED_KEY, new Date().toISOString());
+    } catch (_) {}
+  }
+
+  function extractFirebaseProjectId(authDomain, explicitProjectId) {
+    if (explicitProjectId && String(explicitProjectId).trim()) {
+      return String(explicitProjectId).trim();
+    }
+    const domain = String(authDomain || '').trim();
+    if (!domain) return '';
+    return domain.replace(/\.(firebaseapp\.com|web\.app)$/i, '');
+  }
+
+  function trimCloudPayload(payload) {
+    const clone = JSON.parse(JSON.stringify(payload || {}));
+    if (clone.appState && Array.isArray(clone.appState.activityLog) && clone.appState.activityLog.length > 80) {
+      clone.appState.activityLog = clone.appState.activityLog.slice(0, 80);
+    }
+    let json = JSON.stringify(clone);
+    if (json.length <= 820000) return json;
+
+    if (Array.isArray(clone.snaps)) {
+      clone.snaps = clone.snaps.map((snap, idx) => {
+        if (!snap || typeof snap !== 'object') return snap;
+        if (idx < 3 && snap.dataUrl && snap.dataUrl.length < 180000) return snap;
+        const { dataUrl, ...rest } = snap;
+        return { ...rest, dataUrl: '', cloudMediaOmitted: Boolean(dataUrl) };
+      });
+    }
+    json = JSON.stringify(clone);
+    if (json.length <= 880000) return json;
+
+    if (Array.isArray(clone.snaps)) {
+      clone.snaps = clone.snaps.map((snap) => {
+        if (!snap || typeof snap !== 'object') return snap;
+        const { dataUrl, ...rest } = snap;
+        return { ...rest, dataUrl: '', cloudMediaOmitted: Boolean(dataUrl) };
+      });
+      json = JSON.stringify(clone);
+    }
+    return json;
+  }
+
+  function buildUserDocUrl({ projectId, apiKey, uid }) {
+    return (
+      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}` +
+      `/databases/(default)/documents/mindflux_users/${encodeURIComponent(uid)}?key=${encodeURIComponent(apiKey)}`
+    );
+  }
+
+  async function firestoreGetUserDoc({ projectId, apiKey, uid, idToken }) {
+    if (!projectId || !apiKey || !uid || !idToken) {
+      return { ok: false, reason: 'missing_credentials' };
+    }
+    try {
+      const resp = await fetch(buildUserDocUrl({ projectId, apiKey, uid }), {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      if (resp.status === 404) {
+        return { ok: true, exists: false, updatedAt: 0, payload: null };
+      }
+      if (!resp.ok) {
+        return { ok: false, status: resp.status, reason: `firestore_get_${resp.status}` };
+      }
+      const doc = await resp.json();
+      const fields = doc?.fields || {};
+      const updatedAtRaw = fields.updatedAt?.integerValue ?? fields.updatedAt?.doubleValue ?? 0;
+      const updatedAt = Number(updatedAtRaw) || 0;
+      const email = normalizeAccountEmail(fields.email?.stringValue || '');
+      const payloadStr = fields.payloadJson?.stringValue || '';
+      const payload = payloadStr ? JSON.parse(payloadStr) : null;
+      return { ok: true, exists: Boolean(payload), updatedAt, email, payload };
+    } catch (err) {
+      return { ok: false, reason: 'network_error', detail: String(err?.message || err) };
+    }
+  }
+
+  async function firestoreSaveUserDoc({ projectId, apiKey, uid, idToken, email, updatedAt, payload }) {
+    if (!projectId || !apiKey || !uid || !idToken) {
+      return { ok: false, reason: 'missing_credentials' };
+    }
+    try {
+      const payloadJson = trimCloudPayload(payload);
+      const ts = Math.max(1, Math.round(Number(updatedAt) || Date.now()));
+      const body = {
+        fields: {
+          email: { stringValue: normalizeAccountEmail(email) },
+          updatedAt: { integerValue: String(ts) },
+          schemaVersion: { integerValue: '1' },
+          payloadJson: { stringValue: payloadJson },
+        },
+      };
+      const resp = await fetch(buildUserDocUrl({ projectId, apiKey, uid }), {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify(body),
+      });
+      if (!resp.ok) {
+        return { ok: false, status: resp.status, reason: `firestore_patch_${resp.status}` };
+      }
+      return { ok: true, updatedAt: ts, bytes: payloadJson.length };
+    } catch (err) {
+      return { ok: false, reason: 'network_error', detail: String(err?.message || err) };
+    }
+  }
+
   global.MindfluxCloud = {
     saveMedia,
     getMedia,
@@ -271,5 +441,14 @@
     firebaseRoomPut,
     firebaseRoomGet,
     callGeminiMultimodal,
+    setActiveAccount,
+    getActiveAccountEmail,
+    normalizeAccountEmail,
+    scopedStorageKey,
+    readScopedJson,
+    markLegacyMigrated,
+    extractFirebaseProjectId,
+    firestoreGetUserDoc,
+    firestoreSaveUserDoc,
   };
 })(window);

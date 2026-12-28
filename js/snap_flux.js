@@ -24,15 +24,25 @@
 
   function loadSnaps() {
     try {
-      const arr = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const arr = global.MindfluxCloud?.readScopedJson
+        ? global.MindfluxCloud.readScopedJson(STORAGE_KEY, []).data
+        : JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
       return Array.isArray(arr) ? arr : [];
     } catch (_) {
       return [];
     }
   }
 
+  function writeSnapsRaw(list) {
+    const key = global.MindfluxCloud?.scopedStorageKey
+      ? global.MindfluxCloud.scopedStorageKey(STORAGE_KEY)
+      : STORAGE_KEY;
+    localStorage.setItem(key, JSON.stringify(list));
+  }
+
   function saveSnaps(list) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    writeSnapsRaw(list);
+    if (global.MindfluxSync?.schedulePush) global.MindfluxSync.schedulePush();
   }
 
   async function inspectImageMetrics(dataUrl) {
@@ -389,6 +399,18 @@
       openModal,
       closeModal,
       handleNewImageDataUrl,
+      exportData: () => snaps,
+      importData(list) {
+        snaps = Array.isArray(list) ? list : [];
+        writeSnapsRaw(snaps);
+        renderHistory();
+        updateNavBadge();
+      },
+      reloadFromStorage() {
+        snaps = loadSnaps();
+        renderHistory();
+        updateNavBadge();
+      },
       getStats: () => ({ total: snaps.length }),
     };
   }
