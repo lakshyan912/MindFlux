@@ -2677,6 +2677,29 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
 .eco-pill-calendar { background: linear-gradient(135deg, #FEF08A 0%, #BAE6FD 100%); }
 .eco-pill-cloud    { background: #ffffff; margin-left: auto; font-size: 0.78rem; }
 
+.eco-pill-label,
+.modal-icon-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.eco-icon-img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
+.modal-title-icon-img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
 .eco-pill-badge {
   background: #111111;
   color: #ffffff;
