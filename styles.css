@@ -1054,6 +1054,50 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
 .synth-card.is-done { opacity: 0.75; }
 .synth-card.is-done .card-text { text-decoration: line-through; }
 
+.synth-card.is-fading-away,
+.desk-card.is-fading-away {
+  animation: missionFadeAway 1.95s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+@keyframes missionFadeAway {
+  0% { opacity: 1; transform: scale(1) translateY(0); }
+  22% { opacity: 0.94; transform: scale(1.015) translateY(-2px); box-shadow: 0 0 0 4px #dff5b6, 3.5px 3.5px 0 rgba(51, 65, 85, 0.2); }
+  100% { opacity: 0; transform: scale(0.95) translateY(-10px); pointer-events: none; }
+}
+
+.mission-xp-float {
+  position: absolute;
+  top: -12px;
+  right: 12px;
+  z-index: 6;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 2px solid var(--border-color);
+  background: linear-gradient(135deg, #fef9c3 0%, #dff5b6 100%);
+  color: #1e293b;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  pointer-events: none;
+  animation: xpFloatUp 1.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes xpFloatUp {
+  0% { opacity: 0; transform: translateY(6px) scale(0.8); }
+  18% { opacity: 1; transform: translateY(-4px) scale(1.08); }
+  100% { opacity: 0; transform: translateY(-28px) scale(0.98); }
+}
+
+.stat-pill-hero.xp-pop {
+  animation: xpPillBump 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes xpPillBump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.08); box-shadow: 0 0 0 4px #dff5b6, 3px 3px 0 rgba(51, 65, 85, 0.2); }
+  100% { transform: scale(1); }
+}
+
 .card-top-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 7px; flex-wrap: wrap; }
 .card-badges { display: flex; flex-wrap: wrap; gap: 5px; }
 .card-main-row { display: flex; align-items: flex-start; gap: 9px; }

@@ -540,6 +540,13 @@
       };
     }
     state.result = saved.result || null;
+    if (Array.isArray(state.result?.actions)) {
+      state.result.actions.forEach((a) => {
+        if (a && a.done && !a.archived && a.completedAt && (Date.now() - Number(a.completedAt) > 2400)) {
+          a.archived = true;
+        }
+      });
+    }
     if (Array.isArray(saved.reminders)) {
       state.reminders = saved.reminders;
     }
@@ -1157,6 +1164,32 @@
     showToast('🌿 Expanded into 3 sub-branches (synced to Mindmap)!');
   }
 
+  const missionFadeTimers = new Map();
+
+  function triggerXpPop() {
+    const heroPill = el.xpValue?.closest('.stat-pill-hero');
+    if (!heroPill) return;
+    heroPill.classList.remove('xp-pop');
+    void heroPill.offsetWidth;
+    heroPill.classList.add('xp-pop');
+  }
+
+  function scheduleMissionFade(actionId) {
+    if (missionFadeTimers.has(actionId)) {
+      clearTimeout(missionFadeTimers.get(actionId));
+    }
+    const tid = setTimeout(() => {
+      missionFadeTimers.delete(actionId);
+      const cur = state.result?.actions?.find((a) => a.id === actionId);
+      if (cur && cur.done) {
+        cur.archived = true;
+        saveState();
+        renderAll();
+      }
+    }, 1900);
+    missionFadeTimers.set(actionId, tid);
+  }
+
   function toggleActionDone(actionId) {
     if (!state.result) return;
     const item = state.result.actions.find((a) => a.id === actionId);
@@ -1164,23 +1197,37 @@
     item.done = !item.done;
 
     if (item.done) {
-      state.xp += 15;
+      item.completedAt = Date.now();
+      item.archived = false;
+      const earned = !item.xpAwarded;
+      if (earned) {
+        state.xp += 15;
+        item.xpAwarded = true;
+      }
       recordActivity('mission_done', item.title);
       AudioFX.playPop();
+      triggerXpPop();
       if (state.result.actions.length > 0 && state.result.actions.every((a) => a.done)) {
         AudioFX.playVictory();
         launchConfetti(34);
-        showToast('🚀 ALL ACTIONS CLEARED! +15 XP');
+        showToast(earned ? '🚀 ALL MISSIONS CLEARED! +15 XP' : '🚀 ALL MISSIONS CLEARED!');
         if (vaultApi) vaultApi.suggestSaveCompleted(item.title);
       } else {
-        showToast('✅ +15 XP!');
+        showToast(earned ? '✅ Mission Complete! +15 XP!' : '✅ Mission Complete!');
       }
+      scheduleMissionFade(actionId);
     } else {
+      if (missionFadeTimers.has(actionId)) {
+        clearTimeout(missionFadeTimers.get(actionId));
+        missionFadeTimers.delete(actionId);
+      }
+      item.completedAt = null;
+      item.archived = false;
       AudioFX.playClick();
     }
 
     if (state.result.microSprint && state.result.microSprint.actionId === actionId && item.done) {
-      const nextOpen = state.result.actions.find((a) => !a.done);
+      const nextOpen = state.result.actions.find((a) => !a.done && !a.archived);
       if (nextOpen) {
         state.result.microSprint = {
           actionId: nextOpen.id,
@@ -1371,7 +1418,7 @@
   // VIEW 1: BOARD
   function renderBoard() {
     const res = state.result;
-    const filteredActions = res.actions.filter(matchesTheme);
+    const filteredActions = res.actions.filter((a) => !a.archived && matchesTheme(a));
     const filteredParking = res.parking.filter(matchesTheme);
 
     const doneCount = res.actions.filter((a) => a.done).length;
@@ -1381,18 +1428,24 @@
     el.actionProgress.textContent = `${doneCount}/${res.actions.length} done`;
 
     if (!filteredActions.length) {
-      el.actionsList.innerHTML = '<div class="col-empty-note">No actions in this filter — add one above!</div>';
+      el.actionsList.innerHTML = (res.actions.length > 0 && doneCount === res.actions.length)
+        ? '<div class="col-empty-note">🏆 All missions completed &amp; cleared! Drop a new idea above or add a step.</div>'
+        : '<div class="col-empty-note">No actions in this filter — add one above!</div>';
     } else {
       el.actionsList.innerHTML = filteredActions
         .map((a, idx) => {
           const catBg = getCategoryColor(a.theme.id);
           const catAcc = getCategoryAccent(a.theme.id);
-          const dateBadge = a.scheduledDate ? `📅 ${a.scheduledDate}` : '☀️ Unscheduled';
+          const dateBadge = a.scheduledDate ? `🗓️ ${a.scheduledDate}` : '☀️ Unscheduled';
           const isLong = (a.title || '').length > 56 || (a.title || '').includes('\n');
           const isTextOpen = state.expandedTextIds.has(`act:${a.id}`);
+          const fadeElapsed = a.done && a.completedAt ? Math.max(0, Date.now() - a.completedAt) : 0;
+          const animStyle = a.done
+            ? `animation-delay:-${fadeElapsed}ms`
+            : `animation-delay:${idx * 0.025}s`;
           return `
-          <article class="synth-card ${a.done ? 'is-done' : ''}" style="background:${escapeHtml(catBg)}; border-left:7px solid ${escapeHtml(catAcc)}; animation-delay:${idx * 0.025}s">
-            ${a.done ? '<span class="stamp-mark">DONE!</span>' : ''}
+          <article class="synth-card ${a.done ? 'is-done is-fading-away' : ''}" data-mission-card="${escapeHtml(a.id)}" style="background:${escapeHtml(catBg)}; border-left:7px solid ${escapeHtml(catAcc)}; ${animStyle}">
+            ${a.done ? '<span class="stamp-mark">DONE! +15 XP</span><span class="mission-xp-float" aria-hidden="true">+15 XP ⭐</span>' : ''}
             <div class="card-top-row">
               <div class="card-badges">
                 <span class="badge-brutal badge-${escapeHtml(a.tone)}">${escapeHtml(a.badge)}</span>
@@ -1624,8 +1677,8 @@
     el.stickerDesk.innerHTML = '';
 
     const items = [
-      ...res.actions.map((a) => ({
-        id: a.id, kind: 'ACTION', catId: a.theme.id, badge: a.badge, title: a.title, done: a.done, stamp: a.stamp,
+      ...res.actions.filter((a) => !a.archived).map((a) => ({
+        id: a.id, kind: 'ACTION', catId: a.theme.id, badge: a.badge, title: a.title, done: a.done, stamp: a.stamp, completedAt: a.completedAt,
       })),
       ...res.hooks.map((h) => ({
         id: h.id, kind: 'HOOK', catId: h.theme ? h.theme.id : 'CONTENT', badge: h.tag, title: `“${h.title}”`, stamp: h.stamped ? '★ KEEPER' : null,
@@ -1662,7 +1715,7 @@
       const bgHex = getCategoryColor(item.catId);
 
       const card = document.createElement('div');
-      card.className = `desk-card ${item.done ? 'is-done' : ''}`;
+      card.className = `desk-card ${item.done ? 'is-done' : ''} ${item.kind === 'ACTION' && item.done ? 'is-fading-away' : ''}`;
       card.style.width = `${cardWidth}px`;
       card.style.background = bgHex;
       card.style.left = `${clampedX}px`;
