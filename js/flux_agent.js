@@ -22,55 +22,79 @@
       .replace(/\n/g, '<br>');
   }
 
+  let svgGradSeq = 0;
+
   /**
-   * Builds a crisp, expressive SVG robot mascot with animated visor eyes,
-   * neon-lime antenna orb, headphones, and MF chest badge.
+   * Builds the crisp 16x16 pixel-art Flux Agent robot mascot adapted to MindFlux pastel colors
+   * with animated antenna beacon, twinkling sparkles, blinking/scanning pixel eyes, and voice equalizer.
    */
   function buildRobotSvg(className) {
+    svgGradSeq += 1;
+    const gid = `fbGrad_${svgGradSeq}`;
+    const bgId = `fbBg_${svgGradSeq}`;
     return `
-      <svg class="fluxbot-svg ${className || ''}" viewBox="0 0 88 88" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <!-- Antenna -->
-        <line x1="44" y1="12" x2="44" y2="21" stroke="#111111" stroke-width="3.2" stroke-linecap="round"/>
-        <circle class="fluxbot-orb" cx="44" cy="10" r="6" fill="#D6FF3E" stroke="#111111" stroke-width="2.6"/>
-        <circle cx="42" cy="8.2" r="1.7" fill="#FFFFFF"/>
+      <svg class="fluxbot-svg ${className || ''}" viewBox="-1 -1 18 18" shape-rendering="crispEdges" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="${gid}" x1="0" y1="0" x2="16" y2="16" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#F472B6"/>
+            <stop offset="50%" stop-color="#A78BFA"/>
+            <stop offset="100%" stop-color="#38BDF8"/>
+          </linearGradient>
+          <linearGradient id="${bgId}" x1="2" y1="7" x2="14" y2="15" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#F0F9FF"/>
+            <stop offset="55%" stop-color="#F3E8FF"/>
+            <stop offset="100%" stop-color="#D9F9EC"/>
+          </linearGradient>
+        </defs>
 
-        <!-- Side Ear-Pods / Headphones -->
-        <rect x="6" y="34" width="10" height="22" rx="5" fill="#E3D5FF" stroke="#111111" stroke-width="2.8"/>
-        <rect x="72" y="34" width="10" height="22" rx="5" fill="#E3D5FF" stroke="#111111" stroke-width="2.8"/>
+        <!-- Twinkling Ambient Sparkles -->
+        <rect class="fluxbot-sparkle fluxbot-sparkle-a" x="-0.2" y="2" width="1.2" height="1.2" fill="#FDE047"/>
+        <rect class="fluxbot-sparkle fluxbot-sparkle-b" x="15" y="3" width="1.2" height="1.2" fill="#A5F3FC"/>
 
-        <!-- Helmet / Head -->
-        <rect x="14" y="20" width="60" height="46" rx="18" fill="#CFE8FF" stroke="#111111" stroke-width="3.2"/>
-        <!-- Helmet Top Gloss -->
-        <path d="M26 25.5C34 23.2 54 23.2 62 25.5" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" opacity="0.85"/>
+        <g class="fluxbot-head-bob">
+          <!-- Pastel Interior Fills -->
+          <rect x="1" y="9" width="1" height="4" fill="#BAE6FD"/>
+          <rect x="14" y="9" width="1" height="4" fill="#BAE6FD"/>
+          <rect x="3" y="7" width="10" height="8" fill="url(#${bgId})"/>
+          <rect x="2" y="8" width="12" height="6" fill="url(#${bgId})"/>
 
-        <!-- Dark Cyber Visor -->
-        <rect x="21" y="29" width="46" height="28" rx="11" fill="#111827" stroke="#111111" stroke-width="2.4"/>
+          <!-- Soft Blush Cheeks -->
+          <rect x="3" y="11" width="1" height="1" fill="#F9A8D4" opacity="0.7"/>
+          <rect x="12" y="11" width="1" height="1" fill="#F9A8D4" opacity="0.7"/>
 
-        <!-- Glowing Animated Eyes -->
-        <g class="fluxbot-eyes">
-          <rect class="fluxbot-eye fluxbot-eye-l" x="29" y="36" width="8.5" height="10.5" rx="4.2" fill="#38BDF8"/>
-          <rect class="fluxbot-eye fluxbot-eye-r" x="50.5" y="36" width="8.5" height="10.5" rx="4.2" fill="#38BDF8"/>
-          <circle cx="31.8" cy="39" r="1.8" fill="#FFFFFF"/>
-          <circle cx="53.3" cy="39" r="1.8" fill="#FFFFFF"/>
+          <!-- Pixel Antenna + Glowing Pastel Beacon -->
+          <g class="fluxbot-antenna-group">
+            <rect class="fluxbot-orb" x="7" y="1" width="2" height="2" fill="#D9FF42"/>
+            <path class="fluxbot-pixel-outline" fill="url(#${gid})" d="M7 0h2v1H7z M6 1h1v2H6z M9 1h1v2H9z M7 3h2v3H7z"/>
+          </g>
+
+          <!-- Exact 16x16 Pixel Silhouette Outline & Ears -->
+          <path class="fluxbot-pixel-outline" fill="url(#${gid})" d="M3 6h10v1H3z M2 7h1v1H2z M13 7h1v1H13z M0 8h3v1H0z M13 8h3v1H13z M0 9h1v4H0z M2 9h1v4H2z M13 9h1v4H13z M15 9h1v4H15z M0 13h3v1H0z M13 13h3v1H13z M2 14h1v1H2z M13 14h1v1H13z M3 15h10v1H3z"/>
+
+          <!-- Animated Pixel Eyes -->
+          <g class="fluxbot-eyes">
+            <g class="fluxbot-eye fluxbot-eye-l">
+              <path fill="#7C3AED" d="M4 8h3v1H4z M4 9h1v1H4z M6 9h1v1H6z M4 10h3v1H4z"/>
+              <rect class="fluxbot-pupil" x="5" y="9" width="1" height="1" fill="#38BDF8"/>
+            </g>
+            <g class="fluxbot-eye fluxbot-eye-r">
+              <path fill="#7C3AED" d="M9 8h3v1H9z M9 9h1v1H9z M11 9h1v1H11z M9 10h3v1H9z"/>
+              <rect class="fluxbot-pupil" x="10" y="9" width="1" height="1" fill="#38BDF8"/>
+            </g>
+          </g>
+
+          <!-- Pastel Pixel Smile / Talk Equalizer -->
+          <g class="fluxbot-mouth-smile">
+            <rect x="4" y="12" width="8" height="2" fill="url(#${gid})"/>
+            <rect x="5" y="12" width="6" height="1" fill="#F0ABFC" opacity="0.55"/>
+          </g>
+          <g class="fluxbot-mouth-bars">
+            <rect x="4" y="12" width="1.5" height="2" fill="#F472B6"/>
+            <rect x="6.2" y="11.5" width="1.5" height="2.5" fill="#A78BFA"/>
+            <rect x="8.3" y="11.5" width="1.5" height="2.5" fill="#38BDF8"/>
+            <rect x="10.5" y="12" width="1.5" height="2" fill="#34D399"/>
+          </g>
         </g>
-
-        <!-- Cyber Smile / Equalizer Mouth -->
-        <path class="fluxbot-mouth-smile" d="M36 50.5C39.2 53.3 48.8 53.3 52 50.5" stroke="#D6FF3E" stroke-width="2.6" stroke-linecap="round"/>
-        <g class="fluxbot-mouth-bars">
-          <rect x="35" y="48.5" width="3" height="5" rx="1.5" fill="#D6FF3E"/>
-          <rect x="40.5" y="47" width="3" height="7" rx="1.5" fill="#38BDF8"/>
-          <rect x="46" y="48" width="3" height="6" rx="1.5" fill="#D6FF3E"/>
-          <rect x="51.5" y="49" width="3" height="4.5" rx="1.5" fill="#38BDF8"/>
-        </g>
-
-        <!-- Cheek Spark Badges -->
-        <circle cx="24" cy="58.5" r="2.2" fill="#FF8DA1"/>
-        <circle cx="64" cy="58.5" r="2.2" fill="#FF8DA1"/>
-
-        <!-- Compact Robot Collar / Body -->
-        <path d="M27 66H61L65 80C65.4 81.8 64 83.5 62.1 83.5H25.9C24 83.5 22.6 81.8 23 80L27 66Z" fill="#FFFFFF" stroke="#111111" stroke-width="3"/>
-        <rect x="36" y="70.5" width="16" height="8.5" rx="4.2" fill="#D6FF3E" stroke="#111111" stroke-width="2"/>
-        <circle cx="44" cy="74.8" r="1.8" fill="#111111"/>
       </svg>
     `;
   }
@@ -277,6 +301,7 @@
     const panel = document.getElementById('fluxAgentPanel');
     const launcher = document.getElementById('fluxAgentLauncher');
     const topBtn = document.getElementById('fluxAgentTopBtn');
+    const topIcon = document.getElementById('fluxAgentTopIcon');
     const closeBtn = document.getElementById('fluxAgentCloseBtn');
     const clearBtn = document.getElementById('fluxAgentClearBtn');
     const messagesEl = document.getElementById('fluxAgentMessages');
@@ -290,6 +315,7 @@
 
     if (!root || !panel || !launcher || !messagesEl || !form || !input) return;
 
+    if (topIcon) topIcon.innerHTML = buildRobotSvg('fluxbot-svg-top');
     if (launcherArt) launcherArt.innerHTML = buildRobotSvg('fluxbot-svg-mini');
     if (headerArt) headerArt.innerHTML = buildRobotSvg('fluxbot-svg-header');
 

@@ -2187,6 +2187,19 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
 }
 
 /* FLUX AGENT ROBOT ASSISTANT */
+.fluxbot-top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fluxbot-top-icon {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
 .fluxbot-top-btn.active {
   background: var(--lime) !important;
   color: #111111 !important;
@@ -2484,20 +2497,45 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
   padding: 9px 13px;
 }
 
-/* Expressive Robot SVG Animations */
-.fluxbot-svg { width: 100%; height: 100%; display: block; }
+/* Expressive Pixel Robot SVG Pastel Animations */
+.fluxbot-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.fluxbot-svg-top { width: 22px; height: 22px; }
 .fluxbot-svg-mini { width: 52px; height: 52px; }
 .fluxbot-svg-header { width: 44px; height: 44px; }
 .fluxbot-svg-tiny { width: 24px; height: 24px; }
 
+.fluxbot-head-bob {
+  transform-origin: 8px 9px;
+  animation: fluxbotHeadWiggle 4.2s ease-in-out infinite;
+}
+
+.fluxbot-antenna-group {
+  transform-origin: 8px 6px;
+  animation: fluxbotAntennaBob 2.6s ease-in-out infinite;
+}
+
 .fluxbot-orb {
-  transform-origin: 44px 10px;
-  animation: fluxbotPulseOrb 2.2s ease-in-out infinite;
+  transform-origin: 8px 2px;
+  animation: fluxbotPulseOrb 2.1s ease-in-out infinite;
+}
+
+.fluxbot-sparkle-a {
+  transform-origin: 0.4px 2.6px;
+  animation: fluxbotSparkle 2.4s ease-in-out infinite;
+}
+
+.fluxbot-sparkle-b {
+  transform-origin: 15.6px 3.6px;
+  animation: fluxbotSparkle 2.4s ease-in-out 1.2s infinite;
 }
 
 .fluxbot-eye {
-  transform-origin: center 41px;
-  animation: fluxbotBlink 4.5s ease-in-out infinite;
+  transform-origin: 8px 9.5px;
+  animation: fluxbotBlink 4.2s ease-in-out infinite;
+}
+
+.fluxbot-pupil {
+  animation: fluxbotPupilShift 5s ease-in-out infinite;
 }
 
 .fluxbot-mouth-bars {
@@ -2506,8 +2544,7 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
 
 .is-thinking .fluxbot-eye,
 .is-talking .fluxbot-eye {
-  fill: #D6FF3E;
-  animation: fluxbotScan 0.55s ease-in-out infinite alternate;
+  animation: fluxbotScan 0.5s ease-in-out infinite alternate;
 }
 
 .is-thinking .fluxbot-mouth-smile,
@@ -2518,7 +2555,7 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
 .is-thinking .fluxbot-mouth-bars,
 .is-talking .fluxbot-mouth-bars {
   opacity: 1;
-  animation: fluxbotBars 0.45s ease-in-out infinite alternate;
+  animation: fluxbotBars 0.42s ease-in-out infinite alternate;
 }
 
 @keyframes fluxbotFloat {
@@ -2526,24 +2563,46 @@ body[data-board="chalkboard"] .board-workspace-pane .empty-stage {
   50% { transform: translateY(-5px); }
 }
 
+@keyframes fluxbotHeadWiggle {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-0.35px) rotate(-1.6deg); }
+  75% { transform: translateY(-0.35px) rotate(1.6deg); }
+}
+
+@keyframes fluxbotAntennaBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-0.45px); }
+}
+
+@keyframes fluxbotSparkle {
+  0%, 100% { opacity: 0.2; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+
 @keyframes fluxbotPulseOrb {
-  0%, 100% { filter: drop-shadow(0 0 0 rgba(214, 255, 62, 0)); }
-  50% { filter: drop-shadow(0 0 6px #D6FF3E); }
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(217, 255, 66, 0)); opacity: 0.85; }
+  50% { filter: drop-shadow(0 0 3px #D9FF42); opacity: 1; }
 }
 
 @keyframes fluxbotBlink {
-  0%, 92%, 100% { transform: scaleY(1); }
+  0%, 91%, 100% { transform: scaleY(1); }
   95% { transform: scaleY(0.15); }
 }
 
+@keyframes fluxbotPupilShift {
+  0%, 40%, 100% { transform: translateX(0); }
+  50%, 65% { transform: translateX(0.45px); }
+  75%, 90% { transform: translateX(-0.35px); }
+}
+
 @keyframes fluxbotScan {
-  from { transform: translateX(-2px); }
-  to { transform: translateX(2px); }
+  from { transform: translateX(-0.45px); }
+  to { transform: translateX(0.45px); }
 }
 
 @keyframes fluxbotBars {
-  from { transform: scaleY(0.75); transform-origin: center 51px; }
-  to { transform: scaleY(1.2); transform-origin: center 51px; }
+  from { transform: scaleY(0.65); transform-origin: 8px 13px; }
+  to { transform: scaleY(1.25); transform-origin: 8px 13px; }
 }
 
 @media (max-width: 640px) {
