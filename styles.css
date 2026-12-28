@@ -320,6 +320,22 @@ body {
   font-size: 1.02rem;
   padding: 11px 22px;
   box-shadow: var(--shadow);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.press-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.press-icon-img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  display: block;
 }
 .btn-press.pressing { transform: translate(4px, 4px); box-shadow: 1px 1px 0 var(--border-color); }
 
