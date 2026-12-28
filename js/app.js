@@ -165,6 +165,8 @@
     soundEnabled: true,
     viewMode: 'board', // 'board' | 'canvas' | 'mindmap' | 'flowchart' | 'infographic'
     activeTheme: 'ALL',
+    activeProjectId: 'ALL',
+    projects: [],
     activeStampTool: 'NONE',
     settings: createDefaultSettings(),
     result: null,
@@ -212,6 +214,20 @@
     inputSeasonCap: document.getElementById('inputSeasonCap'),
     dumpInput: document.getElementById('dumpInput'),
     playgroundDateInput: document.getElementById('playgroundDateInput'),
+    playgroundProjectSelect: document.getElementById('playgroundProjectSelect'),
+    noteProjectSelect: document.getElementById('noteProjectSelect'),
+    projectGroupsSection: document.getElementById('projectGroupsSection'),
+    projectPillsRow: document.getElementById('projectPillsRow'),
+    toggleProjectFormBtn: document.getElementById('toggleProjectFormBtn'),
+    projectCreatorForm: document.getElementById('projectCreatorForm'),
+    projectNameInput: document.getElementById('projectNameInput'),
+    projectEmojiSelect: document.getElementById('projectEmojiSelect'),
+    projectColorSelect: document.getElementById('projectColorSelect'),
+    projectDueDateInput: document.getElementById('projectDueDateInput'),
+    projectsView: document.getElementById('projectsView'),
+    projectsViewMeta: document.getElementById('projectsViewMeta'),
+    projectsViewNewBtn: document.getElementById('projectsViewNewBtn'),
+    projectsCardsGrid: document.getElementById('projectsCardsGrid'),
     pressBtn: document.getElementById('pressBtn'),
     pressConsole: document.querySelector('.press-console'),
     clearInputBtn: document.getElementById('clearInputBtn'),
@@ -433,6 +449,7 @@
     return Boolean(
       (Array.isArray(obj.stickies) && obj.stickies.length > 0)
       || (Array.isArray(obj.reminders) && obj.reminders.length > 0)
+      || (Array.isArray(obj.projects) && obj.projects.length > 0)
       || (obj.rawText && String(obj.rawText).trim())
       || obj.result
       || (Number(obj.xp) || 0) > 0
@@ -452,6 +469,8 @@
     state.soundEnabled = true;
     state.viewMode = 'board';
     state.activeTheme = 'ALL';
+    state.activeProjectId = 'ALL';
+    state.projects = [];
     state.activeStampTool = 'NONE';
     state.settings = createDefaultSettings();
     state.result = null;
@@ -480,6 +499,8 @@
       soundEnabled: state.soundEnabled,
       viewMode: state.viewMode,
       activeTheme: state.activeTheme,
+      activeProjectId: state.activeProjectId,
+      projects: Array.isArray(state.projects) ? state.projects : [],
       settings: state.settings,
       result: state.result,
       reminders: state.reminders,
@@ -511,6 +532,8 @@
     state.soundEnabled = saved.soundEnabled !== undefined ? Boolean(saved.soundEnabled) : true;
     state.viewMode = saved.viewMode === 'calendar' ? 'board' : (saved.viewMode || 'board');
     state.activeTheme = saved.activeTheme || 'ALL';
+    state.activeProjectId = saved.activeProjectId || 'ALL';
+    state.projects = Array.isArray(saved.projects) ? saved.projects : [];
     if (saved.settings) {
       const validBgs = new Set(BG_OPTIONS.map((b) => b.id));
       const validTables = new Set(TABLE_OPTIONS.map((t) => t.id));
@@ -880,9 +903,11 @@
     state.rawText = text;
     state.result = Engine.synthesize(text);
     const pickedDateKey = String(el.playgroundDateInput?.value || '').trim();
-    if (pickedDateKey && Array.isArray(state.result.actions)) {
+    const pickedProjectId = String(el.playgroundProjectSelect?.value || '').trim();
+    if (Array.isArray(state.result.actions)) {
       state.result.actions.forEach((a) => {
-        a.scheduledDate = pickedDateKey;
+        if (pickedDateKey) a.scheduledDate = pickedDateKey;
+        if (pickedProjectId) a.projectId = pickedProjectId;
       });
     }
     state.pressCount += 1;
@@ -918,6 +943,7 @@
         isPriority: false,
         isBigNote: false,
         scheduledDate: pickedDateKey || undefined,
+        projectId: pickedProjectId || undefined,
         done: false,
       });
       state.xp += 5;
@@ -944,6 +970,7 @@
         isPriority: true,
         isBigNote: true,
         scheduledDate: pickedDateKey || undefined,
+        projectId: pickedProjectId || undefined,
         done: false,
       });
       state.xp += 5;
@@ -1210,6 +1237,10 @@
     if (item.done) {
       item.completedAt = Date.now();
       item.archived = false;
+      if (item.linkedStickyId) {
+        const linkedS = state.stickies.find((s) => s.id === item.linkedStickyId);
+        if (linkedS) { linkedS.done = true; linkedS.completedAt = item.completedAt; }
+      }
       const earned = !item.xpAwarded;
       if (earned) {
         state.xp += 15;
@@ -1234,6 +1265,10 @@
       }
       item.completedAt = null;
       item.archived = false;
+      if (item.linkedStickyId) {
+        const linkedS = state.stickies.find((s) => s.id === item.linkedStickyId);
+        if (linkedS) { linkedS.done = false; linkedS.completedAt = null; }
+      }
       AudioFX.playClick();
     }
 
@@ -1403,9 +1438,300 @@
     renderTimer();
   }
 
+  function getProjectById(projectId) {
+    if (!projectId) return null;
+    return (state.projects || []).find((p) => p.id === projectId) || null;
+  }
+
+  function getProjectBadgeHtml(projectId) {
+    const p = getProjectById(projectId);
+    if (!p) return '';
+    return `<span class="badge-brutal proj-inline-badge" style="background:${escapeHtml(p.color || '#EDE9FE')}; color:#111111; border-color:#111111;">${escapeHtml(p.emoji || '📁')} ${escapeHtml(p.name)}</span>`;
+  }
+
+  function ensureSynthResult(seedText) {
+    if (state.result) return state.result;
+    const shell = Engine.synthesize(seedText || 'My Quests');
+    shell.actions = [];
+    shell.microSprint = null;
+    state.result = shell;
+    return state.result;
+  }
+
+  function createSyncedTask({ title, categoryId, importance, dateKey, projectId }) {
+    const cleanTitle = String(title || '').trim();
+    if (!cleanTitle) return null;
+    const cat = categoryId || 'BUILD';
+    const imp = importance || 'high';
+    const isHigh = imp === 'high';
+    const effectiveDate = dateKey || (window.MindfluxCalendar ? window.MindfluxCalendar.todayKey() : new Date().toISOString().slice(0, 10));
+    const effectiveProj = projectId !== undefined
+      ? String(projectId || '').trim()
+      : (state.activeProjectId !== 'ALL' ? state.activeProjectId : '');
+
+    const res = ensureSynthResult(cleanTitle);
+    const mini = Engine.synthesize(cleanTitle);
+    const baseAction = (mini.actions && mini.actions[0]) || { tone: 'lime', badge: 'MISSION', sprintScore: 85 };
+    const stickyId = Engine.uid('desk');
+    const actionId = Engine.uid('act');
+    const emoji = isHigh ? '🔥' : Engine.smartEmoji(cleanTitle, cat);
+
+    const actionObj = {
+      ...baseAction,
+      id: actionId,
+      title: cleanTitle,
+      theme: { id: cat, label: getCategoryLabel(cat) },
+      emoji,
+      importance: imp,
+      scheduledDate: effectiveDate,
+      projectId: effectiveProj || undefined,
+      linkedStickyId: stickyId,
+      done: false,
+      archived: false,
+      branches: [],
+    };
+    res.actions.unshift(actionObj);
+    if (!res.microSprint) {
+      res.microSprint = {
+        actionId: actionObj.id,
+        title: cleanTitle,
+        badge: actionObj.badge || 'MISSION',
+        reason: 'Scheduled quest ready!',
+      };
+    }
+
+    const stickyObj = {
+      id: stickyId,
+      linkedActionId: actionId,
+      emoji,
+      categoryId: cat,
+      text: cleanTitle,
+      body: '',
+      stamp: null,
+      importance: imp,
+      isPriority: isHigh,
+      isBigNote: isHigh,
+      scheduledDate: effectiveDate,
+      projectId: effectiveProj || undefined,
+      done: false,
+    };
+    state.stickies.unshift(stickyObj);
+    state.xp += 6;
+    recordActivity('sticky', cleanTitle);
+    return { actionObj, stickyObj, effectiveDate };
+  }
+
+  function collectProjectTasks(projectId) {
+    const out = [];
+    const seenStickyIds = new Set();
+    ((state.result && state.result.actions) || []).forEach((a) => {
+      if (a.archived || a.projectId !== projectId) return;
+      if (a.linkedStickyId) seenStickyIds.add(a.linkedStickyId);
+      out.push({
+        id: a.id,
+        kind: 'mission',
+        title: a.title,
+        emoji: a.emoji || '⚡',
+        dateKey: a.scheduledDate || '',
+        done: Boolean(a.done),
+      });
+    });
+    (state.stickies || []).forEach((s) => {
+      if (s.projectId !== projectId || seenStickyIds.has(s.id)) return;
+      out.push({
+        id: s.id,
+        kind: (s.isBigNote || s.isPriority) ? 'big' : 'sticky',
+        title: s.text || 'Untitled Note',
+        emoji: s.emoji || (s.isBigNote ? '🔥' : '📌'),
+        dateKey: s.scheduledDate || '',
+        done: Boolean(s.done),
+      });
+    });
+    return out;
+  }
+
+  function createProjectGroup({ name, emoji, color, dueDate }) {
+    const clean = String(name || '').trim();
+    if (!clean) return null;
+    const proj = {
+      id: Engine.uid('proj'),
+      name: clean,
+      emoji: emoji || '🚀',
+      color: color || '#EDE9FE',
+      dueDate: String(dueDate || '').trim(),
+      createdAt: Date.now(),
+    };
+    if (!Array.isArray(state.projects)) state.projects = [];
+    state.projects.unshift(proj);
+    state.xp += 6;
+    recordActivity('project_group', clean);
+    saveState();
+    renderAll();
+    if (el.playgroundProjectSelect) el.playgroundProjectSelect.value = proj.id;
+    if (el.noteProjectSelect) el.noteProjectSelect.value = proj.id;
+    showToast(`📁 Project Group "${proj.emoji} ${proj.name}" created! (+6 XP)`);
+    return proj;
+  }
+
+  function deleteProjectGroup(projectId) {
+    state.projects = (state.projects || []).filter((p) => p.id !== projectId);
+    (state.stickies || []).forEach((s) => { if (s.projectId === projectId) delete s.projectId; });
+    if (state.result && Array.isArray(state.result.actions)) {
+      state.result.actions.forEach((a) => { if (a.projectId === projectId) delete a.projectId; });
+    }
+    if (state.activeProjectId === projectId) state.activeProjectId = 'ALL';
+    saveState();
+    renderAll();
+    showToast('🗑️ Project group removed');
+  }
+
+  function syncProjectSelects() {
+    const projects = state.projects || [];
+    const optionsHtml = `<option value="">📁 No Project Group</option>${projects.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.emoji || '📁')} ${escapeHtml(p.name)}</option>`).join('')}`;
+    [el.playgroundProjectSelect, el.noteProjectSelect].forEach((sel) => {
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = optionsHtml;
+      if (prev && projects.some((p) => p.id === prev)) {
+        sel.value = prev;
+      } else if (state.activeProjectId !== 'ALL' && projects.some((p) => p.id === state.activeProjectId)) {
+        sel.value = state.activeProjectId;
+      }
+    });
+  }
+
+  function renderProjectsBar() {
+    if (!el.projectPillsRow) return;
+    const projects = state.projects || [];
+    const allActive = state.activeProjectId === 'ALL';
+    let html = `<button type="button" class="proj-pill ${allActive ? 'is-active' : ''}" data-proj-filter="ALL">🌈 ALL PROJECTS</button>`;
+    projects.forEach((p) => {
+      const tasks = collectProjectTasks(p.id);
+      const done = tasks.filter((t) => t.done).length;
+      const active = state.activeProjectId === p.id;
+      const countTxt = tasks.length ? `${done}/${tasks.length}` : '0';
+      html += `<button type="button" class="proj-pill ${active ? 'is-active' : ''}" data-proj-filter="${escapeHtml(p.id)}" style="--proj-tint:${escapeHtml(p.color || '#EDE9FE')};">${escapeHtml(p.emoji || '📁')} ${escapeHtml(p.name)} <span class="proj-pill-count">${countTxt}</span></button>`;
+    });
+    if (!projects.length) {
+      html += `<span class="mono-meta" style="padding:2px 6px;">Group tasks by subject or goal! Click <b>+ NEW PROJECT</b> →</span>`;
+    }
+    el.projectPillsRow.innerHTML = html;
+    el.projectPillsRow.querySelectorAll('[data-proj-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        AudioFX.playClick();
+        const pid = btn.dataset.projFilter || 'ALL';
+        state.activeProjectId = pid;
+        if (pid !== 'ALL') {
+          if (el.playgroundProjectSelect) el.playgroundProjectSelect.value = pid;
+          if (el.noteProjectSelect) el.noteProjectSelect.value = pid;
+        }
+        saveState();
+        renderAll();
+      });
+    });
+  }
+
+  function renderProjectsView() {
+    if (!el.projectsCardsGrid) return;
+    const projects = state.projects || [];
+    if (el.projectsViewMeta) {
+      el.projectsViewMeta.textContent = `${projects.length} project group${projects.length === 1 ? '' : 's'} — tasks sync with Calendar & Mega Board!`;
+    }
+    if (!projects.length) {
+      el.projectsCardsGrid.innerHTML = `
+        <div class="col-empty-note" style="grid-column:1/-1; padding:26px;">
+          📁 No Project Groups yet! Click <b>+ NEW PROJECT</b> above to group Homework, Tests, Science Fairs, or Big Ideas together.
+        </div>`;
+      return;
+    }
+
+    el.projectsCardsGrid.innerHTML = projects.map((p) => {
+      const tasks = collectProjectTasks(p.id);
+      const done = tasks.filter((t) => t.done).length;
+      const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+      const dueBadge = p.dueDate ? `<span class="badge-brutal">📅 Due ${escapeHtml(formatUserDate(p.dueDate))}</span>` : '';
+      const tasksHtml = tasks.length
+        ? tasks.map((t) => `
+          <div class="project-item-row ${t.done ? 'is-done' : ''}">
+            <button type="button" class="mini-btn" data-proj-task-toggle="${escapeHtml(t.id)}" data-proj-task-kind="${escapeHtml(t.kind)}" style="background:${t.done ? 'var(--lime)' : '#fff'};">${t.done ? '✓' : '○'}</button>
+            <span class="project-item-title">${escapeHtml(t.emoji || '📌')} ${escapeHtml(t.title)}</span>
+            ${t.dateKey ? `<span class="mono-meta">${escapeHtml(formatUserDate(t.dateKey))}</span>` : ''}
+          </div>
+        `).join('')
+        : '<div class="col-empty-note" style="padding:10px;">No tasks in this project yet — add one below!</div>';
+
+      return `
+        <article class="project-group-card" style="--proj-tint:${escapeHtml(p.color || '#EDE9FE')};">
+          <div class="project-card-head">
+            <div>
+              <span class="project-card-badge">${escapeHtml(p.emoji || '📁')} ${escapeHtml(p.name)}</span>
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:6px;">
+                <span class="badge-brutal" style="background:#fff;">${done}/${tasks.length} Done (${pct}%)</span>
+                ${dueBadge}
+              </div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="mini-btn" data-proj-focus="${escapeHtml(p.id)}" title="Filter workspace to this project">🔍 FOCUS</button>
+              <button type="button" class="mini-btn" data-proj-del="${escapeHtml(p.id)}" title="Delete project">🗑️</button>
+            </div>
+          </div>
+          <div class="project-card-progress"><div class="project-card-progress-fill" style="width:${pct}%;"></div></div>
+          <div class="project-items-list">${tasksHtml}</div>
+          <form class="project-quick-add" data-proj-quick-add="${escapeHtml(p.id)}">
+            <input type="text" placeholder="+ Add task to ${escapeHtml(p.name)}..." maxlength="110" required />
+            <button type="submit" class="btn btn-lime btn-xs">+ ADD</button>
+          </form>
+        </article>
+      `;
+    }).join('');
+
+    el.projectsCardsGrid.querySelectorAll('[data-proj-task-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.projTaskToggle;
+        const kind = btn.dataset.projTaskKind;
+        buildCalendarAdapter().toggleItemDone(kind, id);
+      });
+    });
+
+    el.projectsCardsGrid.querySelectorAll('[data-proj-focus]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        AudioFX.playClick();
+        state.activeProjectId = btn.dataset.projFocus || 'ALL';
+        state.viewMode = 'board';
+        saveState();
+        renderAll();
+      });
+    });
+
+    el.projectsCardsGrid.querySelectorAll('[data-proj-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        AudioFX.playClick();
+        deleteProjectGroup(btn.dataset.projDel);
+      });
+    });
+
+    el.projectsCardsGrid.querySelectorAll('[data-proj-quick-add]').forEach((form) => {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const pid = form.dataset.projQuickAdd;
+        const inp = form.querySelector('input');
+        const txt = String(inp?.value || '').trim();
+        if (!txt) return;
+        const p = getProjectById(pid);
+        const dateKey = p?.dueDate || (window.MindfluxCalendar ? window.MindfluxCalendar.todayKey() : new Date().toISOString().slice(0, 10));
+        createSyncedTask({ title: txt, categoryId: 'BUILD', importance: 'high', dateKey, projectId: pid });
+        inp.value = '';
+        saveState();
+        renderAll();
+        showToast(`⚡ Added "${txt}" to ${p?.emoji || '📁'} ${p?.name || 'Project'}!`);
+      });
+    });
+  }
+
   function matchesTheme(item) {
-    if (state.activeTheme === 'ALL') return true;
-    return item.theme && item.theme.id === state.activeTheme;
+    if (state.activeTheme !== 'ALL' && (!item.theme || item.theme.id !== state.activeTheme)) return false;
+    if (state.activeProjectId !== 'ALL' && item.projectId !== state.activeProjectId) return false;
+    return true;
   }
 
   function renderBranchesTray(branches, actionId) {
@@ -1462,6 +1788,7 @@
                 <span class="badge-brutal badge-${escapeHtml(a.tone)}">${escapeHtml(a.badge)}</span>
                 <span class="badge-brutal" style="background:#ffffff; border-color:${escapeHtml(catAcc)}; color:${escapeHtml(catAcc)};">${escapeHtml(a.theme.label)}</span>
                 <span class="badge-brutal">${escapeHtml(dateBadge)}</span>
+                ${getProjectBadgeHtml(a.projectId)}
               </div>
             </div>
             <div class="card-main-row">
@@ -2918,8 +3245,9 @@
     const q = (state.deskSearch || '').trim().toLowerCase();
     const filteredAll = state.stickies.filter((s) => {
       const catOk = !state.deskExpanded || state.deskFilter === 'ALL' || (s.categoryId || 'IDEA') === state.deskFilter;
+      const projOk = state.activeProjectId === 'ALL' || s.projectId === state.activeProjectId;
       const txtOk = !state.deskExpanded || !q || (s.text || '').toLowerCase().includes(q) || (s.body || '').toLowerCase().includes(q);
-      return catOk && txtOk;
+      return catOk && projOk && txtOk;
     });
 
     const bigNotes = filteredAll.filter((s) => Boolean(s.isBigNote || s.isPriority));
@@ -2995,6 +3323,7 @@
           </div>
           <span class="badge-brutal" style="background:#ffffff; color:${escapeHtml(accCol)}; border-color:${escapeHtml(accCol)};">${escapeHtml(getCategoryLabel(s.categoryId || 'IDEA').split(' ')[0])}${s.scheduledDate ? ` · 📅 ${escapeHtml(formatUserDate(s.scheduledDate))}` : ''}</span>
         </div>
+        ${getProjectBadgeHtml(s.projectId) ? `<div style="margin-bottom:4px;">${getProjectBadgeHtml(s.projectId)}</div>` : ''}
         ${contentBody}
         <div class="card-actions-bar" style="margin-top:4px; padding-top:6px;">
           <div class="card-action-group">
@@ -3047,6 +3376,7 @@
                 </div>
                 <button type="button" class="mini-btn" data-note-del="${s.id}">✕</button>
               </div>
+              ${getProjectBadgeHtml(s.projectId) ? `<div style="margin-bottom:2px;">${getProjectBadgeHtml(s.projectId)}</div>` : ''}
               <textarea class="desk-sticky-input" rows="3" data-desk-sticky-edit="${s.id}" placeholder="Jot sticky note...">${escapeHtml(s.text || '')}</textarea>
               <div class="card-actions-bar" style="margin-top:2px; padding-top:5px; padding-right:16px;">
                 <button type="button" class="mini-btn" data-note-toggle="${s.id}">📄 BIG</button>
@@ -3072,6 +3402,17 @@
         const item = state.stickies.find((s) => s.id === btn.dataset.deskDone);
         if (!item) return;
         item.done = !item.done;
+        if (item.linkedActionId && state.result && Array.isArray(state.result.actions)) {
+          const linkedAct = state.result.actions.find((a) => a.id === item.linkedActionId);
+          if (linkedAct) {
+            linkedAct.done = item.done;
+            linkedAct.completedAt = item.done ? Date.now() : null;
+            if (item.done && !linkedAct.xpAwarded) {
+              state.xp += 15;
+              linkedAct.xpAwarded = true;
+            }
+          }
+        }
         if (item.done) {
           state.xp += 4;
           recordActivity('desk_done', item.text || 'Note');
@@ -3161,15 +3502,28 @@
   function renderAll() {
     renderTopStats();
     applyAppearance();
+    syncProjectSelects();
+    renderProjectsBar();
     renderNotesGroup();
     renderReminders();
 
-    const views = [el.boardView, el.canvasView, el.mindmapView, el.flowchartView, el.flashcardsView, el.infographicView].filter(Boolean);
+    const views = [el.boardView, el.canvasView, el.mindmapView, el.flowchartView, el.flashcardsView, el.infographicView, el.projectsView].filter(Boolean);
     views.forEach((v) => v.classList.add('hidden'));
 
     document.querySelectorAll('.view-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.view === state.viewMode);
     });
+
+    if (state.viewMode === 'projects') {
+      el.emptyState.classList.add('hidden');
+      el.askPromptSection.classList.add('hidden');
+      el.sprintSection.classList.add('hidden');
+      el.themeBar.classList.add('hidden');
+      el.projectsView?.classList.remove('hidden');
+      renderProjectsView();
+      if (calendarApi) calendarApi.renderAll();
+      return;
+    }
 
     if (!state.result) {
       el.emptyState.classList.remove('hidden');
@@ -3648,6 +4002,7 @@
         return;
       }
       AudioFX.playPop();
+      const pickedProj = String(el.noteProjectSelect?.value || '').trim();
       state.stickies.unshift({
         id: Engine.uid('desk'),
         emoji: isBig ? '🔥' : Engine.smartEmoji(finalText, catId),
@@ -3657,6 +4012,7 @@
         stamp: null,
         isPriority: isBig,
         isBigNote: isBig,
+        projectId: pickedProj || undefined,
         done: false,
       });
       state.deskPositions = {};
@@ -3668,6 +4024,37 @@
       renderAll();
       showToast(isBig ? '📄 Big important note added (+5 XP)!' : '📌 Small sticky stuck to desk (+5 XP)!');
     });
+
+    if (el.toggleProjectFormBtn && el.projectCreatorForm) {
+      el.toggleProjectFormBtn.addEventListener('click', () => {
+        AudioFX.playClick();
+        const hidden = el.projectCreatorForm.classList.toggle('hidden');
+        if (!hidden && el.projectNameInput) el.projectNameInput.focus();
+      });
+    }
+    if (el.projectsViewNewBtn && el.projectCreatorForm) {
+      el.projectsViewNewBtn.addEventListener('click', () => {
+        AudioFX.playClick();
+        el.projectCreatorForm.classList.remove('hidden');
+        el.projectCreatorForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => el.projectNameInput?.focus(), 180);
+      });
+    }
+    if (el.projectCreatorForm) {
+      el.projectCreatorForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = String(el.projectNameInput?.value || '').trim();
+        if (!name) return;
+        const emoji = el.projectEmojiSelect?.value || '🚀';
+        const color = el.projectColorSelect?.value || '#EDE9FE';
+        const dueDate = el.projectDueDateInput?.value || '';
+        AudioFX.playPop();
+        createProjectGroup({ name, emoji, color, dueDate });
+        if (el.projectNameInput) el.projectNameInput.value = '';
+        if (el.projectDueDateInput) el.projectDueDateInput.value = '';
+        el.projectCreatorForm.classList.add('hidden');
+      });
+    }
 
     el.twistBtn.addEventListener('click', triggerSparkBooster);
     el.moodBtn.addEventListener('click', () => {
@@ -4488,9 +4875,25 @@
   function buildCalendarAdapter() {
     const tk = window.MindfluxCalendar ? window.MindfluxCalendar.todayKey() : new Date().toISOString().slice(0, 10);
     return {
+      getProjects() {
+        return (state.projects || []).slice();
+      },
+      getActiveProjectId() {
+        return state.activeProjectId || 'ALL';
+      },
       collectWorkItems() {
         const out = [];
+        const activeActions = (state.result && state.result.actions) || [];
+        const activeActionIds = new Set(activeActions.map((a) => a.id));
+        const projLabelFor = (pid) => {
+          const p = getProjectById(pid);
+          return p ? `${p.emoji || '📁'} ${p.name}` : '';
+        };
+        const projOk = (pid) => state.activeProjectId === 'ALL' || pid === state.activeProjectId;
+
         state.stickies.forEach((s) => {
+          if (s.linkedActionId && activeActionIds.has(s.linkedActionId)) return;
+          if (!projOk(s.projectId)) return;
           const cat = s.categoryId || 'IDEA';
           const imp = (s.isBigNote || s.isPriority) ? 'high' : (s.importance || 'low');
           out.push({
@@ -4503,11 +4906,14 @@
             accentHex: getCategoryAccent(cat),
             importance: imp,
             dateKey: s.scheduledDate || tk,
+            projectId: s.projectId || '',
+            projectLabel: projLabelFor(s.projectId),
             emoji: s.emoji || (s.isBigNote ? '🔥' : '📌'),
             done: Boolean(s.done),
           });
         });
-        ((state.result && state.result.actions) || []).forEach((a) => {
+        activeActions.forEach((a) => {
+          if (a.archived || !projOk(a.projectId)) return;
           const cat = a.theme?.id || 'BUILD';
           const imp = a.importance || (a.sprintScore >= 85 ? 'high' : 'medium');
           out.push({
@@ -4520,28 +4926,32 @@
             accentHex: getCategoryAccent(cat),
             importance: imp,
             dateKey: a.scheduledDate || tk,
+            projectId: a.projectId || '',
+            projectLabel: projLabelFor(a.projectId),
             emoji: a.emoji || '⚡',
             done: Boolean(a.done),
           });
         });
-        (state.reminders || []).forEach((r) => {
-          const dKey = r.dueAt
-            ? (window.MindfluxCalendar ? window.MindfluxCalendar.dateKeyFromDate(r.dueAt) : new Date(r.dueAt).toISOString().slice(0, 10))
-            : tk;
-          out.push({
-            id: r.id,
-            kind: 'reminder',
-            title: r.title,
-            categoryId: 'BUILD',
-            catLabel: 'Reminder',
-            bgHex: '#FEF08A',
-            accentHex: '#CA8A04',
-            importance: 'high',
-            dateKey: dKey,
-            emoji: r.emoji || '⏰',
-            done: Boolean(r.done),
+        if (state.activeProjectId === 'ALL') {
+          (state.reminders || []).forEach((r) => {
+            const dKey = r.dueAt
+              ? (window.MindfluxCalendar ? window.MindfluxCalendar.dateKeyFromDate(r.dueAt) : new Date(r.dueAt).toISOString().slice(0, 10))
+              : tk;
+            out.push({
+              id: r.id,
+              kind: 'reminder',
+              title: r.title,
+              categoryId: 'BUILD',
+              catLabel: 'Reminder',
+              bgHex: '#FEF08A',
+              accentHex: '#CA8A04',
+              importance: 'high',
+              dateKey: dKey,
+              emoji: r.emoji || '⏰',
+              done: Boolean(r.done),
+            });
           });
-        });
+        }
         return out;
       },
       autoScheduleAllWork(today, addDays) {
@@ -4581,6 +4991,17 @@
         const s = state.stickies.find((x) => x.id === id);
         if (s) {
           s.done = !s.done;
+          if (s.linkedActionId && state.result && Array.isArray(state.result.actions)) {
+            const linkedAct = state.result.actions.find((a) => a.id === s.linkedActionId);
+            if (linkedAct) {
+              linkedAct.done = s.done;
+              linkedAct.completedAt = s.done ? Date.now() : null;
+              if (s.done && !linkedAct.xpAwarded) {
+                state.xp += 15;
+                linkedAct.xpAwarded = true;
+              }
+            }
+          }
           if (s.done) { state.xp += 4; recordActivity('desk_done', s.text); }
           saveState();
           renderAll();
@@ -4610,26 +5031,12 @@
         saveState();
         renderAll();
       },
-      createScheduledNote({ title, categoryId, importance, dateKey }) {
-        const isHigh = importance === 'high';
-        state.stickies.unshift({
-          id: Engine.uid('desk'),
-          emoji: isHigh ? '🔥' : Engine.smartEmoji(title, categoryId),
-          categoryId: categoryId || 'BUILD',
-          text: title,
-          body: '',
-          stamp: null,
-          importance: importance || 'medium',
-          isPriority: isHigh,
-          isBigNote: isHigh,
-          scheduledDate: dateKey,
-          done: false,
-        });
-        state.xp += 6;
-        recordActivity('sticky', title);
+      createScheduledNote({ title, categoryId, importance, dateKey, projectId }) {
+        const created = createSyncedTask({ title, categoryId, importance, dateKey, projectId });
+        if (!created) return;
         saveState();
         renderAll();
-        showToast(`🗓️ Added "${title}" to ${formatUserDate(dateKey)}!`);
+        showToast(`🗓️ Added "${created.actionObj.title}" to ${formatUserDate(created.effectiveDate)}!`);
       },
       claimDailyClearBonus(dateKey) {
         state.xp += 15;

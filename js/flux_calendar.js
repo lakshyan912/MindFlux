@@ -225,11 +225,22 @@
       const tk = todayKey();
       const weekEnd = addDaysKey(tk, 6);
 
+      const todayOpenCount = all.filter((it) => (it.dateKey || tk) === tk && !it.done).length;
+      const weekOpenCount = all.filter((it) => {
+        const d = it.dateKey || tk;
+        return d >= tk && d <= weekEnd && !it.done;
+      }).length;
+      agendaModeBtns.forEach((btn) => {
+        const mode = btn.dataset.agendaMode;
+        if (mode === 'today') btn.textContent = `☀️ TODAY (${todayOpenCount})`;
+        else if (mode === 'week') btn.textContent = `🗓️ THIS WEEK (${weekOpenCount})`;
+      });
+
       const list = all.filter((it) => {
         const d = it.dateKey || tk;
         if (agendaMode === 'today') return d === tk;
         return d >= tk && d <= weekEnd;
-      }).sort((a, b) => Number(a.done) - Number(b.done) || importanceMeta(b.importance).rank - importanceMeta(a.importance).rank || (a.dateKey || '').localeCompare(b.dateKey || ''));
+      }).sort((a, b) => Number(a.done) - Number(b.done) || importanceMeta(b.importance).rank - importanceMeta(a.importance).rank || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0) || (a.dateKey || '').localeCompare(b.dateKey || ''));
 
       const openCount = list.filter((x) => !x.done).length;
       if (agendaTitleEl) {
@@ -249,7 +260,7 @@
         return;
       }
 
-      agendaListEl.innerHTML = list.slice(0, 7).map((it) => {
+      agendaListEl.innerHTML = list.map((it) => {
         const imp = importanceMeta(it.importance);
         return `
           <article class="agenda-task-row ${it.done ? 'is-done' : ''}" style="background:${escapeHtml(it.bgHex)}; border-left:6px solid ${escapeHtml(it.accentHex)};">
@@ -259,6 +270,7 @@
               <div class="agenda-task-meta">
                 <span class="agenda-imp-pill" style="background:${imp.bg}; color:${imp.color}; border-color:${imp.color};">${imp.label}</span>
                 <span class="agenda-cat-pill" style="border-color:${escapeHtml(it.accentHex)};">${escapeHtml(it.catLabel)}</span>
+                ${it.projectLabel ? `<span class="agenda-cat-pill" style="background:${escapeHtml(it.projectBg || '#ede9fe')};">${escapeHtml(it.projectLabel)}</span>` : ''}
                 <span class="agenda-date-chip">${escapeHtml(formatPrettyDate(it.dateKey))}</span>
               </div>
             </div>
@@ -397,11 +409,24 @@
         .filter((it) => (compactView ? true : (filterImp === 'ALL' || it.importance === filterImp)))
         .sort((a, b) => Number(a.done) - Number(b.done) || importanceMeta(b.importance).rank - importanceMeta(a.importance).rank);
 
+      const projects = adapter?.getProjects ? adapter.getProjects() : [];
+      const activeProjId = adapter?.getActiveProjectId ? adapter.getActiveProjectId() : '';
+
       if (compactView) {
         const doneN = dayItems.filter((x) => x.done).length;
         const openN = dayItems.length - doneN;
         const cleared = dayItems.length > 0 && openN === 0;
         const claimed = getClaimedDaysSet().has(selectedDateKey);
+        const chipHtml = dayItems.length
+          ? `<div class="hero-cal-mini-chips">
+              ${dayItems.map((it) => `
+                <button type="button" class="hero-cal-mini-item ${it.done ? 'is-done' : ''}" data-cal-toggle="${escapeHtml(it.kind)}:${escapeHtml(it.id)}" style="background:${escapeHtml(it.bgHex)}; border-left:4px solid ${escapeHtml(it.accentHex)};" title="Click to toggle done">
+                  <span>${it.done ? '✓' : escapeHtml(it.emoji)}</span>
+                  <span>${escapeHtml(it.title)}</span>
+                </button>
+              `).join('')}
+            </div>`
+          : '';
         containerEl.innerHTML = `
           <div class="cal-inspector-head cal-compact-summary">
             <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
@@ -415,10 +440,35 @@
               <button type="button" class="mini-btn cal-compact-expand-btn" id="${prefix}CompactExpandBtn">⚔️ Quest View ↗</button>
             </div>
           </div>
+          ${chipHtml}
+          <form id="${prefix}InlineAddForm" class="hero-cal-inline-form">
+            <input id="${prefix}InlineAddInput" type="text" placeholder="+ Quick add task or quest to ${escapeHtml(formatCountryDate(selectedDateKey))}..." maxlength="140" required />
+            <button type="submit" class="btn btn-lime btn-xs">+ ADD TO DAY</button>
+          </form>
         `;
         document.getElementById(`${prefix}CompactExpandBtn`)?.addEventListener('click', () => {
           if (global.MindfluxAudio) global.MindfluxAudio.playPop();
           setExpanded(true);
+        });
+        document.getElementById(`${prefix}InlineAddForm`)?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const title = document.getElementById(`${prefix}InlineAddInput`)?.value.trim();
+          if (!title) return;
+          adapter.createScheduledNote({
+            title,
+            categoryId: 'BUILD',
+            importance: 'high',
+            dateKey: selectedDateKey,
+            projectId: activeProjId && activeProjId !== 'ALL' ? activeProjId : '',
+          });
+          renderAll();
+        });
+        containerEl.querySelectorAll('[data-cal-toggle]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const [kind, id] = b.dataset.calToggle.split(':');
+            adapter.toggleItemDone(kind, id);
+            renderAll();
+          });
         });
         containerEl.querySelectorAll('[data-cal-claim]').forEach((b) => {
           b.addEventListener('click', () => {
@@ -440,6 +490,11 @@
         </div>
       `;
 
+      const projOptsHtml = [
+        '<option value="">📁 No Project</option>',
+        ...projects.map((p) => `<option value="${escapeHtml(p.id)}" ${activeProjId === p.id ? 'selected' : ''}>${escapeHtml(p.emoji)} ${escapeHtml(p.name)}</option>`),
+      ].join('');
+
       const formHtml = compactView
         ? `
           <form id="${prefix}QuickAddForm" class="hero-cal-quick-add">
@@ -448,8 +503,8 @@
           </form>
         `
         : `
-          <form id="${prefix}QuickAddForm" class="cal-quick-add">
-            <input id="${prefix}QuickAddInput" class="ask-prompt-input" type="text" placeholder="Add new sticky or big goal directly to ${escapeHtml(dtLabel)}..." required />
+          <form id="${prefix}QuickAddForm" class="cal-quick-add" style="grid-template-columns: 1.5fr 1fr 1fr 1fr auto;">
+            <input id="${prefix}QuickAddInput" class="ask-prompt-input" type="text" placeholder="Add new quest, sticky, or goal directly to ${escapeHtml(dtLabel)}..." required />
             <select id="${prefix}QuickCatSelect" class="select-brutal">
               <option value="BUILD">🏫 School &amp; Study</option>
               <option value="CONTENT">🎨 Games &amp; Crafts</option>
@@ -459,9 +514,12 @@
               <option value="IDEA">🌟 Wild Ideas</option>
             </select>
             <select id="${prefix}QuickImpSelect" class="select-brutal">
-              <option value="high">🔥 High (Big Note)</option>
-              <option value="medium" selected>🎯 Medium</option>
+              <option value="high" selected>🔥 High (Mega Board + Note)</option>
+              <option value="medium">🎯 Medium (Big Note)</option>
               <option value="low">📌 Small Sticky</option>
+            </select>
+            <select id="${prefix}QuickProjSelect" class="select-brutal" aria-label="Assign to project group">
+              ${projOptsHtml}
             </select>
             <button type="submit" class="btn btn-lime btn-xs">+ ADD TO DAY</button>
           </form>
@@ -499,6 +557,7 @@
                   <strong class="hero-day-card-title">${escapeHtml(it.emoji)} ${escapeHtml(it.title)}</strong>
                   <span class="agenda-imp-pill" style="background:${imp.bg}; color:${imp.color}; border-color:${imp.color};">${imp.label}</span>
                   ${compactView ? '' : `<span class="agenda-cat-pill" style="border-color:${escapeHtml(it.accentHex)};">${escapeHtml(it.catLabel)}</span>`}
+                  ${it.projectLabel ? `<span class="agenda-cat-pill" style="background:${escapeHtml(it.projectBg || '#ede9fe')};">${escapeHtml(it.projectLabel)}</span>` : ''}
                 </div>
                 ${compactView ? '' : `
                   <div class="cal-day-card-controls">
@@ -525,9 +584,10 @@
         e.preventDefault();
         const title = document.getElementById(`${prefix}QuickAddInput`)?.value.trim();
         const cat = document.getElementById(`${prefix}QuickCatSelect`)?.value || 'BUILD';
-        const imp = document.getElementById(`${prefix}QuickImpSelect`)?.value || 'medium';
+        const imp = document.getElementById(`${prefix}QuickImpSelect`)?.value || 'high';
+        const projId = document.getElementById(`${prefix}QuickProjSelect`)?.value || '';
         if (!title) return;
-        adapter.createScheduledNote({ title, categoryId: cat, importance: imp, dateKey: selectedDateKey });
+        adapter.createScheduledNote({ title, categoryId: cat, importance: imp, dateKey: selectedDateKey, projectId: projId });
         renderAll();
       });
 

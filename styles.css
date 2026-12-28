@@ -4514,3 +4514,240 @@ body[data-uniform-theme]:not([data-uniform-theme="none"]) .cal-weekday {
 body[data-uniform-theme]:not([data-uniform-theme="none"]) .cal-day-cell.is-weekend:not(.is-today):not(.has-items) {
   background: var(--uni-tint);
 }
+
+/* ============================================================================
+   COMPACT HERO CALENDAR DAY CHIPS & PROJECT GROUPS UI
+   ============================================================================ */
+.playground-proj-select {
+  border: 2px solid var(--border-color);
+  border-radius: 8px;
+  padding: 3px 7px;
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: #ffffff;
+  color: var(--ink);
+  max-width: 165px;
+}
+
+.hero-cal-mini-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 62px;
+  overflow-y: auto;
+  padding-top: 2px;
+}
+
+.hero-cal-mini-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1.6px solid var(--border-color);
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: #1e293b;
+  cursor: pointer;
+  max-width: 210px;
+}
+
+.hero-cal-mini-item span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-cal-mini-item.is-done {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.hero-cal-inline-form {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.hero-cal-inline-form input {
+  flex: 1;
+  min-width: 0;
+  border: 1.8px solid var(--border-color);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  background: #ffffff;
+  color: var(--ink);
+}
+
+.project-groups-bar {
+  padding: 9px 13px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(248, 250, 252, 0.96) 0%, rgba(224, 242, 254, 0.7) 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.project-bar-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dock-tag-projects {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.project-pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+
+.proj-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.8px solid var(--border-color);
+  background: #ffffff;
+  color: #1e293b;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 rgba(51, 65, 85, 0.16);
+  transition: transform 0.12s ease;
+}
+
+.proj-pill:hover {
+  transform: translateY(-1px);
+}
+
+.proj-pill.active {
+  outline: 2.5px solid #3b82f6;
+  box-shadow: 3px 3px 0 rgba(51, 65, 85, 0.24);
+}
+
+.proj-count-chip {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1.2px solid var(--border-color);
+}
+
+.project-creator-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1.5px dashed rgba(51, 65, 85, 0.22);
+}
+
+.project-creator-form input[type="text"] {
+  flex: 1.5;
+  min-width: 190px;
+}
+
+.projects-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.project-group-card {
+  padding: 14px;
+  border: 2.2px solid var(--border-color);
+  border-radius: 14px;
+  box-shadow: 3.5px 3.5px 0 rgba(51, 65, 85, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: #1e293b;
+}
+
+.project-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.project-card-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.project-card-progress {
+  height: 8px;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1.5px solid var(--border-color);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.project-card-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #93c5fd 0%, #86efac 100%);
+  transition: width 0.3s ease;
+}
+
+.project-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.project-item-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1.6px solid var(--border-color);
+  border-radius: 9px;
+  font-size: 0.78rem;
+}
+
+.project-item-row.is-done {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+.project-quick-add {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.project-quick-add input[type="text"] {
+  flex: 1;
+  min-width: 140px;
+  border: 1.8px solid var(--border-color);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  background: #ffffff;
+}
+
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .project-groups-bar,
+body[data-uniform-theme]:not([data-uniform-theme="none"]) .project-group-card {
+  background: var(--uni-card) !important;
+  color: #1e293b !important;
+}
