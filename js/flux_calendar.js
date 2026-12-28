@@ -61,13 +61,20 @@
     };
   }
 
+  function formatCountryDate(key) {
+    if (global.MindfluxCloud?.formatDateDisplay) {
+      return global.MindfluxCloud.formatDateDisplay(key);
+    }
+    return key;
+  }
+
   function formatPrettyDate(key) {
     const [y, m, d] = (key || todayKey()).split('-').map(Number);
     const dt = new Date(y, (m || 1) - 1, d || 1);
     const tk = todayKey();
     if (key === tk) return '☀️ Today';
     if (key === addDaysKey(tk, 1)) return '🌅 Tomorrow';
-    return dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    return `${dt.toLocaleDateString(undefined, { weekday: 'short' })} · ${formatCountryDate(key)}`;
   }
 
   function importanceMeta(imp) {
@@ -399,7 +406,7 @@
           <div class="cal-inspector-head cal-compact-summary">
             <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
               <span class="step-stamp">SELECTED DAY</span>
-              <strong>${escapeHtml(dtLabel)} (${escapeHtml(selectedDateKey)})</strong>
+              <strong>${escapeHtml(dtLabel)} (${escapeHtml(formatCountryDate(selectedDateKey))})</strong>
               <span class="badge-brutal">${dayItems.length} ${dayItems.length === 1 ? 'quest' : 'quests'}</span>
               ${dayItems.length ? `<span class="badge-brutal ${cleared ? 'badge-lime' : ''}">${cleared ? '👑 ALL CLEAR!' : `⭐ ${doneN}/${dayItems.length}`}</span>` : ''}
             </div>

@@ -87,7 +87,7 @@
     const lines = [
       { text: 'MINDFLUX - FLUX VAULT ACHIEVEMENT PORTFOLIO', size: 16, bold: true },
       { text: `Student: ${summary.memberName || 'Explorer'} | Rank: ${summary.rank || 'Creator'} | XP: ${summary.xp || 0} | Total Trophies: ${items.length}`, size: 10, bold: false },
-      { text: `Exported: ${new Date().toLocaleDateString()}`, size: 9, bold: false },
+      { text: `Exported: ${global.MindfluxCloud?.formatDateDisplay ? global.MindfluxCloud.formatDateDisplay(new Date()) : new Date().toLocaleDateString()}`, size: 9, bold: false },
       { text: '--------------------------------------------------------------------------', size: 10, bold: false },
     ];
 
@@ -239,7 +239,7 @@
                   <div class="vault-timeline-card">
                     <div class="eco-item-top">
                       <strong>${escapeHtml(it.title)}</strong>
-                      <span class="badge-brutal">${escapeHtml(it.completedDate || 'Recent')}</span>
+                      <span class="badge-brutal">${escapeHtml(it.completedDate ? (global.MindfluxCloud?.formatDateDisplay ? global.MindfluxCloud.formatDateDisplay(it.completedDate) : it.completedDate) : 'Recent')}</span>
                     </div>
                     ${it.skills?.length ? `<div class="vault-skill-row">${it.skills.map((s) => `<span class="vault-skill-chip">${escapeHtml(s)}</span>`).join('')}</div>` : ''}
                     ${it.lesson ? `<p class="eco-item-sub">💡 <strong>Lesson Learned:</strong> ${escapeHtml(it.lesson)}</p>` : ''}
@@ -261,7 +261,7 @@
                     <span>${cat.icon} <strong>${escapeHtml(it.title)}</strong></span>
                     <button type="button" class="mini-btn mini-btn-danger" data-vdel="${it.id}" title="Remove from Vault">✕</button>
                   </div>
-                  <div class="vault-date-meta">🏅 ${escapeHtml(cat.label)} • ${escapeHtml(it.completedDate || 'Achieved')}</div>
+                  <div class="vault-date-meta">🏅 ${escapeHtml(cat.label)} • ${escapeHtml(it.completedDate ? (global.MindfluxCloud?.formatDateDisplay ? global.MindfluxCloud.formatDateDisplay(it.completedDate) : it.completedDate) : 'Achieved')}</div>
                   ${it.skills?.length ? `<div class="vault-skill-row">${it.skills.map((s) => `<span class="vault-skill-chip">${escapeHtml(s)}</span>`).join('')}</div>` : ''}
                   ${it.lesson ? `<p class="eco-item-sub">💡 ${escapeHtml(it.lesson)}</p>` : ''}
                   <div class="vault-media-slot" data-vault-media="${it.id}"></div>

@@ -138,6 +138,7 @@
   function createDefaultSettings() {
     return {
       font: 'fredoka',
+      dateFormat: 'iso',
       bg: 'glacier',
       table: 'warm-oak',
       board: 'whiteboard',
@@ -320,6 +321,7 @@
     settingsModal: document.getElementById('settingsModal'),
     closeSettingsBtn: document.getElementById('closeSettingsBtn'),
     fontOptions: document.getElementById('fontOptions'),
+    dateFormatOptions: document.getElementById('dateFormatOptions'),
     bgOptions: document.getElementById('bgOptions'),
     calendarBgOptions: document.getElementById('calendarBgOptions'),
     scheduleBgOptions: document.getElementById('scheduleBgOptions'),
@@ -524,8 +526,10 @@
           migratedCols[k] = loadedCols[k];
         }
       });
+      const validDateFmts = new Set((window.MindfluxCloud?.DATE_FORMAT_OPTIONS || []).map((x) => x.id));
       state.settings = {
         font: saved.settings.font || 'fredoka',
+        dateFormat: validDateFmts.has(saved.settings.dateFormat) ? saved.settings.dateFormat : 'iso',
         bg: validBgs.has(saved.settings.bg) ? saved.settings.bg : 'glacier',
         table: validTables.has(saved.settings.table) ? saved.settings.table : 'warm-oak',
         board: validBoards.has(saved.settings.board) ? saved.settings.board : 'whiteboard',
@@ -560,6 +564,9 @@
     }
     const ts = Number(saved.updatedAt) || 0;
     state.updatedAt = ts > 0 ? ts : (hasMeaningfulStateData(saved) ? 1 : 0);
+    if (window.MindfluxCloud?.setDateFormatStyle) {
+      window.MindfluxCloud.setDateFormatStyle(state.settings.dateFormat || 'iso');
+    }
   }
 
   function saveState(opts = {}) {
@@ -776,6 +783,10 @@
 
   function applyAppearance() {
     document.body.dataset.font = state.settings.font;
+    document.body.dataset.dateFormat = state.settings.dateFormat || 'iso';
+    if (window.MindfluxCloud?.setDateFormatStyle) {
+      window.MindfluxCloud.setDateFormatStyle(state.settings.dateFormat || 'iso');
+    }
     document.body.dataset.bg = state.settings.bg;
     document.body.dataset.table = state.settings.table || 'warm-oak';
     document.body.dataset.board = state.settings.board || 'whiteboard';
@@ -1436,7 +1447,7 @@
         .map((a, idx) => {
           const catBg = getCategoryColor(a.theme.id);
           const catAcc = getCategoryAccent(a.theme.id);
-          const dateBadge = a.scheduledDate ? `🗓️ ${a.scheduledDate}` : '☀️ Unscheduled';
+          const dateBadge = a.scheduledDate ? `🗓️ ${formatUserDate(a.scheduledDate)}` : '☀️ Unscheduled';
           const isLong = (a.title || '').length > 56 || (a.title || '').includes('\n');
           const isTextOpen = state.expandedTextIds.has(`act:${a.id}`);
           const fadeElapsed = a.done && a.completedAt ? Math.max(0, Date.now() - a.completedAt) : 0;
@@ -2221,6 +2232,30 @@
       });
     });
 
+    if (el.dateFormatOptions && window.MindfluxCloud?.DATE_FORMAT_OPTIONS) {
+      const curFmt = state.settings.dateFormat || 'iso';
+      el.dateFormatOptions.innerHTML = window.MindfluxCloud.DATE_FORMAT_OPTIONS.map((opt) => `
+        <button type="button" class="opt-btn ${curFmt === opt.id ? 'active' : ''}" data-date-fmt-opt="${opt.id}">
+          ${escapeHtml(opt.label)}
+        </button>
+      `).join('');
+      el.dateFormatOptions.querySelectorAll('[data-date-fmt-opt]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          AudioFX.playClick();
+          const fmtId = btn.dataset.dateFmtOpt;
+          state.settings.dateFormat = fmtId;
+          applyAppearance();
+          saveState();
+          renderSettingsModal();
+          renderAll();
+          capsuleApi?.reloadFromStorage?.();
+          vaultApi?.reloadFromStorage?.();
+          const meta = window.MindfluxCloud.DATE_FORMAT_OPTIONS.find((x) => x.id === fmtId);
+          showToast(`🌍 Date style updated: ${meta ? meta.label : fmtId}`);
+        });
+      });
+    }
+
     el.bgOptions.innerHTML = BG_OPTIONS.map((b) => `
       <button type="button" class="opt-btn ${state.settings.bg === b.id ? 'active' : ''}" data-bg-opt="${b.id}">
         <span class="legend-swatch" style="background:${b.swatch}; width:16px; height:16px;"></span>
@@ -2502,7 +2537,18 @@
     return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
   }
 
+  function formatUserDate(isoOrKey) {
+    if (!isoOrKey) return '';
+    if (window.MindfluxCloud?.formatDateDisplay) {
+      return window.MindfluxCloud.formatDateDisplay(isoOrKey);
+    }
+    return String(isoOrKey);
+  }
+
   function formatExactDateTime(isoOrDate) {
+    if (window.MindfluxCloud?.formatDateTimeDisplay) {
+      return window.MindfluxCloud.formatDateTimeDisplay(isoOrDate);
+    }
     const dt = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
     if (Number.isNaN(dt.getTime())) return 'Scheduled';
     return dt.toLocaleString(undefined, {
@@ -2947,7 +2993,7 @@
             <button type="button" class="mini-btn" data-desk-done="${s.id}" style="background:${s.done ? 'var(--lime)' : '#ffffff'}">${s.done ? '✓' : '○'}</button>
             <span class="badge-brutal badge-coral">🔥 IMPORTANT</span>
           </div>
-          <span class="badge-brutal" style="background:#ffffff; color:${escapeHtml(accCol)}; border-color:${escapeHtml(accCol)};">${escapeHtml(getCategoryLabel(s.categoryId || 'IDEA').split(' ')[0])}${s.scheduledDate ? ` · 📅 ${escapeHtml(s.scheduledDate)}` : ''}</span>
+          <span class="badge-brutal" style="background:#ffffff; color:${escapeHtml(accCol)}; border-color:${escapeHtml(accCol)};">${escapeHtml(getCategoryLabel(s.categoryId || 'IDEA').split(' ')[0])}${s.scheduledDate ? ` · 📅 ${escapeHtml(formatUserDate(s.scheduledDate))}` : ''}</span>
         </div>
         ${contentBody}
         <div class="card-actions-bar" style="margin-top:4px; padding-top:6px;">
@@ -4583,7 +4629,7 @@
         recordActivity('sticky', title);
         saveState();
         renderAll();
-        showToast(`🗓️ Added "${title}" to ${dateKey}!`);
+        showToast(`🗓️ Added "${title}" to ${formatUserDate(dateKey)}!`);
       },
       claimDailyClearBonus(dateKey) {
         state.xp += 15;
@@ -4592,7 +4638,7 @@
         renderTopStats();
         AudioFX.playVictory();
         launchConfetti(34);
-        showToast(`👑 Daily Quest Mastered (${dateKey})! +15 Bonus XP!`);
+        showToast(`👑 Daily Quest Mastered (${formatUserDate(dateKey)})! +15 Bonus XP!`);
       },
       onExpandChange(expanded) {
         document.body.style.overflow = (expanded || state.deskExpanded || state.boardExpanded) ? 'hidden' : '';

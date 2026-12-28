@@ -430,7 +430,104 @@
     }
   }
 
+  const DATE_FORMAT_OPTIONS = [
+    { id: 'iso', label: '🌐 International (YYYY-MM-DD)', sample: '2026-12-27' },
+    { id: 'us', label: '🇺🇸 United States (MM/DD/YYYY)', sample: '12/27/2026' },
+    { id: 'uk', label: '🇬🇧 UK / India / AU (DD/MM/YYYY)', sample: '27/12/2026' },
+    { id: 'eu', label: '🇩🇪 Europe (DD.MM.YYYY)', sample: '27.12.2026' },
+    { id: 'jp', label: '🇯🇵 Japan / Korea (YYYY/MM/DD)', sample: '2026/12/27' },
+    { id: 'named', label: '🇨🇦 Named Month (MMM D, YYYY)', sample: 'Dec 27, 2026' },
+  ];
+
+  const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  let activeDateFormat = 'iso';
+
+  function setDateFormatStyle(fmtId) {
+    const valid = DATE_FORMAT_OPTIONS.some((x) => x.id === fmtId);
+    activeDateFormat = valid ? fmtId : 'iso';
+    return activeDateFormat;
+  }
+
+  function getDateFormatStyle() {
+    return activeDateFormat;
+  }
+
+  function parseFlexibleDate(input) {
+    if (!input) return null;
+    if (input instanceof Date) {
+      if (Number.isNaN(input.getTime())) return null;
+      return {
+        dt: input,
+        y: input.getFullYear(),
+        m: input.getMonth() + 1,
+        d: input.getDate(),
+      };
+    }
+    const str = String(input).trim();
+    const dateOnly = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dateOnly) {
+      const y = Number(dateOnly[1]);
+      const m = Number(dateOnly[2]);
+      const d = Number(dateOnly[3]);
+      return {
+        dt: new Date(y, m - 1, d, 12, 0, 0),
+        y,
+        m,
+        d,
+      };
+    }
+    const dt = new Date(str);
+    if (Number.isNaN(dt.getTime())) return null;
+    return {
+      dt,
+      y: dt.getFullYear(),
+      m: dt.getMonth() + 1,
+      d: dt.getDate(),
+    };
+  }
+
+  function formatDateDisplay(input, fmtOverride) {
+    const parts = parseFlexibleDate(input);
+    if (!parts) return String(input || '');
+    const fmt = fmtOverride || activeDateFormat || 'iso';
+    const yyyy = String(parts.y);
+    const mm = String(parts.m).padStart(2, '0');
+    const dd = String(parts.d).padStart(2, '0');
+    if (fmt === 'us') return `${mm}/${dd}/${yyyy}`;
+    if (fmt === 'uk') return `${dd}/${mm}/${yyyy}`;
+    if (fmt === 'eu') return `${dd}.${mm}.${yyyy}`;
+    if (fmt === 'jp') return `${yyyy}/${mm}/${dd}`;
+    if (fmt === 'named') return `${MONTHS_SHORT[parts.m - 1] || mm} ${parts.d}, ${yyyy}`;
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  function formatDateTimeDisplay(input, fmtOverride) {
+    const parts = parseFlexibleDate(input);
+    if (!parts) return 'Scheduled';
+    const fmt = fmtOverride || activeDateFormat || 'iso';
+    const datePart = formatDateDisplay(parts.dt, fmt);
+    const use12h = fmt === 'us' || fmt === 'named';
+    let timePart = '';
+    if (use12h) {
+      let h = parts.dt.getHours();
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      const mins = String(parts.dt.getMinutes()).padStart(2, '0');
+      timePart = `${h}:${mins} ${ampm}`;
+    } else {
+      const hh = String(parts.dt.getHours()).padStart(2, '0');
+      const mins = String(parts.dt.getMinutes()).padStart(2, '0');
+      timePart = `${hh}:${mins}`;
+    }
+    return `${datePart}, ${timePart}`;
+  }
+
   global.MindfluxCloud = {
+    DATE_FORMAT_OPTIONS,
+    setDateFormatStyle,
+    getDateFormatStyle,
+    formatDateDisplay,
+    formatDateTimeDisplay,
     saveMedia,
     getMedia,
     deleteMedia,

@@ -197,7 +197,7 @@
         <div class="capsule-reveal-card">
           <div class="capsule-reveal-badge">✨ TIME CAPSULE UNLOCKED! ${firstOpen ? '+15 XP' : ''}</div>
           <h3>🔮 ${escapeHtml(cap.title)}</h3>
-          <p class="capsule-reveal-meta">Sealed ${new Date(cap.createdAt).toLocaleDateString()} • Unlocked for today</p>
+          <p class="capsule-reveal-meta">Sealed ${escapeHtml(global.MindfluxCloud?.formatDateDisplay ? global.MindfluxCloud.formatDateDisplay(cap.createdAt) : new Date(cap.createdAt).toLocaleDateString())} • Unlocked for today</p>
           <div class="capsule-reveal-body">${escapeHtml(cap.body).replace(/\n/g, '<br>')}</div>
           ${cap.futureNote ? `<div class="capsule-future-letter"><strong>💌 Note to Future You:</strong><br>${escapeHtml(cap.futureNote)}</div>` : ''}
           ${mediaUrl ? `<img class="capsule-reveal-img" src="${mediaUrl}" alt="Capsule attachment" />` : ''}
@@ -241,7 +241,7 @@
               <strong>🔮 ${escapeHtml(cap.title)}</strong>
               <span class="eco-countdown-pill" data-cap-countdown="${cap.id}">${cap.opened ? '🔓 OPENED' : cd.label}</span>
             </div>
-            <p class="eco-item-sub">${canOpen ? escapeHtml(cap.body.slice(0, 120)) : '🔒 Sealed until ' + new Date(cap.openAt).toLocaleString()}</p>
+            <p class="eco-item-sub">${canOpen ? escapeHtml(cap.body.slice(0, 120)) : '🔒 Sealed until ' + escapeHtml(global.MindfluxCloud?.formatDateTimeDisplay ? global.MindfluxCloud.formatDateTimeDisplay(cap.openAt) : new Date(cap.openAt).toLocaleString())}</p>
             <div class="eco-item-actions">
               ${canOpen
                 ? `<button type="button" class="btn btn-lime btn-xs" data-cap-open="${cap.id}">✨ ${cap.opened ? 'VIEW CAPSULE' : 'OPEN CAPSULE!'}</button>`
