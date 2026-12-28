@@ -6,63 +6,63 @@
 (function (global) {
   'use strict';
 
-  // Clearly differentiated pastel color codes divided by project, class & life category
+  // Soft, soothing pastel color codes divided by project, class & life category
   const DEFAULT_CATEGORY_COLORS = {
-    BUILD:   { label: 'School & Study',   hex: '#BAE6FD', accent: '#0284C7', ink: '#111111', combo: 'Bright Sky Blue' },
-    CONTENT: { label: 'Games & Crafts',   hex: '#E9D5FF', accent: '#7C3AED', ink: '#111111', combo: 'Electric Lilac' },
-    PEOPLE:  { label: 'Friends & Sports', hex: '#FED7AA', accent: '#EA580C', ink: '#111111', combo: 'Apricot Peach' },
-    MONEY:   { label: 'Pets & Chores',    hex: '#A7F3D0', accent: '#059669', ink: '#111111', combo: 'Emerald Mint' },
-    LIFE:    { label: 'Snacks & Breaks',  hex: '#FEF08A', accent: '#CA8A04', ink: '#111111', combo: 'Butter Lemon' },
-    IDEA:    { label: 'Wild Ideas',       hex: '#FBCFE8', accent: '#DB2777', ink: '#111111', combo: 'Bubblegum Pink' },
+    BUILD:   { label: 'School & Study',   hex: '#DCEEFF', accent: '#3B82F6', ink: '#1E293B', combo: 'Soft Cloud Blue' },
+    CONTENT: { label: 'Games & Crafts',   hex: '#EDE9FE', accent: '#8B5CF6', ink: '#1E293B', combo: 'Dreamy Lavender' },
+    PEOPLE:  { label: 'Friends & Sports', hex: '#FFEAD5', accent: '#F97316', ink: '#1E293B', combo: 'Peach Sherbet' },
+    MONEY:   { label: 'Pets & Chores',    hex: '#DDF7EA', accent: '#10B981', ink: '#1E293B', combo: 'Matcha Mint' },
+    LIFE:    { label: 'Snacks & Breaks',  hex: '#FEF6D8', accent: '#D97706', ink: '#1E293B', combo: 'Buttercream Lemon' },
+    IDEA:    { label: 'Wild Ideas',       hex: '#FCE7F3', accent: '#EC4899', ink: '#1E293B', combo: 'Cotton Rose' },
   };
 
   const PASTEL_COMBO_PRESETS = [
     {
       id: 'cool-studio',
-      name: 'Bold Pastels (Default)',
+      name: '☁️ Soft Cloud Pastels (Default)',
       colors: {
-        BUILD: '#BAE6FD',
-        CONTENT: '#E9D5FF',
-        PEOPLE: '#FED7AA',
-        MONEY: '#A7F3D0',
-        LIFE: '#FEF08A',
-        IDEA: '#FBCFE8',
+        BUILD: '#DCEEFF',
+        CONTENT: '#EDE9FE',
+        PEOPLE: '#FFEAD5',
+        MONEY: '#DDF7EA',
+        LIFE: '#FEF6D8',
+        IDEA: '#FCE7F3',
       },
     },
     {
       id: 'candy-unicorn',
-      name: '🦄 Neon Candy Pop',
+      name: '🦄 Cotton Candy Mist',
       colors: {
-        BUILD: '#93C5FD',
-        CONTENT: '#D8B4FE',
-        PEOPLE: '#FDBA74',
-        MONEY: '#6EE7B7',
-        LIFE: '#FDE047',
-        IDEA: '#F9A8D4',
+        BUILD: '#DBEAFE',
+        CONTENT: '#F3E8FF',
+        PEOPLE: '#FFEDD5',
+        MONEY: '#DCFCE7',
+        LIFE: '#FEF9C3',
+        IDEA: '#FCE7F3',
       },
     },
     {
       id: 'dino-space',
-      name: '🦖 Jungle & Galaxy',
+      name: '🌿 Cozy Sage & Lilac',
       colors: {
-        BUILD: '#A5F3FC',
-        CONTENT: '#DDD6FE',
-        PEOPLE: '#FECACA',
-        MONEY: '#BBF7D0',
-        LIFE: '#FEF9C3',
-        IDEA: '#F5D0FE',
+        BUILD: '#E0F2FE',
+        CONTENT: '#EAE6FF',
+        PEOPLE: '#FFE4E6',
+        MONEY: '#D1FAE5',
+        LIFE: '#FEF3C7',
+        IDEA: '#F5E1FF',
       },
     },
     {
       id: 'mermaid-ice',
-      name: '🌊 Crisp High-Contrast',
+      name: '🧊 Glacier Sorbet',
       colors: {
-        BUILD: '#BAE6FD',
-        CONTENT: '#E9D5FF',
-        PEOPLE: '#FED7AA',
-        MONEY: '#99F6E4',
-        LIFE: '#ECFCCB',
-        IDEA: '#FCE7F3',
+        BUILD: '#E0F7FA',
+        CONTENT: '#EDE9FE',
+        PEOPLE: '#FFF1F2',
+        MONEY: '#ECFDF5',
+        LIFE: '#F7FEE7',
+        IDEA: '#FDF2F8',
       },
     },
   ];

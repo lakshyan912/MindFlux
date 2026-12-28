@@ -71,9 +71,83 @@
   }
 
   function importanceMeta(imp) {
-    if (imp === 'high') return { label: '🔥 HIGH', color: '#DC2626', bg: '#FEE2E2', rank: 3 };
-    if (imp === 'medium') return { label: '🎯 MEDIUM', color: '#2563EB', bg: '#DBEAFE', rank: 2 };
-    return { label: '📌 STICKY', color: '#059669', bg: '#D1FAE5', rank: 1 };
+    if (imp === 'high') return { label: '🔥 HIGH', color: '#BE123C', bg: '#FFE4E6', rank: 3 };
+    if (imp === 'medium') return { label: '🎯 MEDIUM', color: '#0369A1', bg: '#E0F2FE', rank: 2 };
+    return { label: '📌 STICKY', color: '#047857', bg: '#DCFCE7', rank: 1 };
+  }
+
+  const CLAIMED_DAYS_KEY = 'mindflux_cal_claimed_days_v1';
+
+  function getClaimedDaysSet() {
+    try {
+      const k = global.MindfluxCloud?.scopedStorageKey
+        ? global.MindfluxCloud.scopedStorageKey(CLAIMED_DAYS_KEY)
+        : CLAIMED_DAYS_KEY;
+      const arr = JSON.parse(localStorage.getItem(k) || '[]');
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch (_) {
+      return new Set();
+    }
+  }
+
+  function markDayClaimed(dateKey) {
+    try {
+      const s = getClaimedDaysSet();
+      if (s.has(dateKey)) return false;
+      s.add(dateKey);
+      const k = global.MindfluxCloud?.scopedStorageKey
+        ? global.MindfluxCloud.scopedStorageKey(CLAIMED_DAYS_KEY)
+        : CLAIMED_DAYS_KEY;
+      localStorage.setItem(k, JSON.stringify([...s].slice(-120)));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function computeGamifyStats(items) {
+    const byDay = new Map();
+    let doneTotal = 0;
+    items.forEach((it) => {
+      const k = it.dateKey || todayKey();
+      if (!byDay.has(k)) byDay.set(k, { total: 0, done: 0 });
+      const rec = byDay.get(k);
+      rec.total += 1;
+      if (it.done) {
+        rec.done += 1;
+        doneTotal += 1;
+      }
+    });
+
+    const tk = todayKey();
+    let streak = 0;
+    let cursor = tk;
+    const todayRec = byDay.get(tk);
+    if (!todayRec || todayRec.done === 0) {
+      cursor = addDaysKey(tk, -1);
+    }
+    for (let i = 0; i < 60; i += 1) {
+      const r = byDay.get(cursor);
+      if (r && r.done > 0) {
+        streak += 1;
+        cursor = addDaysKey(cursor, -1);
+      } else {
+        break;
+      }
+    }
+
+    const claimedCount = getClaimedDaysSet().size;
+    const calXp = doneTotal * 5 + claimedCount * 15;
+    const level = Math.floor(calXp / 30) + 1;
+    return {
+      total: items.length,
+      doneTotal,
+      openTotal: Math.max(0, items.length - doneTotal),
+      streak,
+      level,
+      calXp,
+      claimedCount,
+    };
   }
 
   function initCalendarModule(adapter) {
@@ -102,8 +176,11 @@
     const heroPanelEl = document.getElementById('heroCalendarPanel');
     const heroBannerEl = document.getElementById('heroCalBanner');
     const heroSeasonBadgeEl = document.getElementById('heroCalSeasonBadge');
+    const heroStreakBadgeEl = document.getElementById('heroCalStreakBadge');
+    const heroLevelBadgeEl = document.getElementById('heroCalLevelBadge');
     const heroProgressFillEl = document.getElementById('heroCalProgressFill');
     const heroProgressBadgeEl = document.getElementById('heroCalProgressBadge');
+    const calModalGamifyBar = document.getElementById('calModalGamifyBar');
     const heroMonthLabelEl = document.getElementById('heroCalMonthLabel');
     const heroCountPillEl = document.getElementById('heroCalCountPill');
     const heroGridEl = document.getElementById('heroCalMonthGrid');
@@ -252,7 +329,11 @@
         const isToday = key === tk;
         const isSelected = key === selectedDateKey;
         const openDayCount = dayItems.filter((it) => !it.done).length;
+        const doneDayCount = dayItems.length - openDayCount;
         const allDoneDay = dayItems.length > 0 && openDayCount === 0;
+        const dayStars = !dayItems.length
+          ? 0
+          : (allDoneDay ? 3 : (doneDayCount > 0 ? 2 : 1));
 
         const emojiSet = [];
         dayItems.forEach((it) => {
@@ -265,17 +346,21 @@
           ? `--cell-tint:${escapeHtml(topItem.bgHex)}; --cell-accent:${escapeHtml(topItem.accentHex)};`
           : '';
 
+        const starsMini = dayItems.length
+          ? `<span class="cal-day-stars" aria-label="Quest rating">${allDoneDay ? '👑' : '⭐'.repeat(dayStars)}</span>`
+          : '';
+
         const countTag = compactView && dayItems.length
-          ? `<div class="hero-day-badges">${emojiSet.map((em) => `<span class="hero-day-emoji">${escapeHtml(em)}</span>`).join('')}<span class="cal-day-count-pill" style="background:${escapeHtml(topItem?.accentHex || '#2563eb')};">${allDoneDay ? '✓' : dayItems.length}</span></div>`
+          ? `<div class="hero-day-badges">${emojiSet.map((em) => `<span class="hero-day-emoji">${escapeHtml(em)}</span>`).join('')}<span class="cal-day-count-pill" style="background:${allDoneDay ? '#10b981' : escapeHtml(topItem?.accentHex || '#3b82f6')};">${allDoneDay ? '👑' : dayItems.length}</span></div>`
           : '';
 
         html += `
           <button type="button" class="cal-day-cell ${compactView ? 'is-compact' : ''} ${isWeekend ? 'is-weekend' : ''} ${isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''} ${dayItems.length ? 'has-items' : ''} ${allDoneDay ? 'is-all-done' : ''}" data-cal-day="${key}" style="${cellTintStyle}">
             <div class="cal-cell-head">
               <span class="cal-cell-num">${d}</span>
-              <span class="cal-cell-emoji">${isToday ? '☀️' : (!compactView && topEmoji ? escapeHtml(topEmoji) : (allDoneDay ? '✅' : ''))}</span>
+              <span class="cal-cell-emoji">${isToday ? '☀️' : (!compactView ? (allDoneDay ? '👑' : (topEmoji ? escapeHtml(topEmoji) : '')) : '')}</span>
             </div>
-            ${countTag}
+            ${compactView ? countTag : starsMini}
             <div class="cal-cell-pills">
               ${dayItems.slice(0, maxChips).map((it) => `
                 <span class="cal-mini-chip ${it.done ? 'is-done' : ''}" style="background:${escapeHtml(it.bgHex)}; border-left:4px solid ${escapeHtml(it.accentHex)};">
@@ -306,19 +391,36 @@
         .sort((a, b) => Number(a.done) - Number(b.done) || importanceMeta(b.importance).rank - importanceMeta(a.importance).rank);
 
       if (compactView) {
+        const doneN = dayItems.filter((x) => x.done).length;
+        const openN = dayItems.length - doneN;
+        const cleared = dayItems.length > 0 && openN === 0;
+        const claimed = getClaimedDaysSet().has(selectedDateKey);
         containerEl.innerHTML = `
           <div class="cal-inspector-head cal-compact-summary">
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
               <span class="step-stamp">SELECTED DAY</span>
               <strong>${escapeHtml(dtLabel)} (${escapeHtml(selectedDateKey)})</strong>
-              <span class="badge-brutal">${dayItems.length} ${dayItems.length === 1 ? 'item' : 'items'}</span>
+              <span class="badge-brutal">${dayItems.length} ${dayItems.length === 1 ? 'quest' : 'quests'}</span>
+              ${dayItems.length ? `<span class="badge-brutal ${cleared ? 'badge-lime' : ''}">${cleared ? '👑 ALL CLEAR!' : `⭐ ${doneN}/${dayItems.length}`}</span>` : ''}
             </div>
-            <button type="button" class="mini-btn cal-compact-expand-btn" id="${prefix}CompactExpandBtn">✨ Plan Day ↗</button>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${cleared && !claimed ? `<button type="button" class="mini-btn cal-claim-btn" data-cal-claim="${escapeHtml(selectedDateKey)}">🎁 +15 XP BONUS</button>` : ''}
+              <button type="button" class="mini-btn cal-compact-expand-btn" id="${prefix}CompactExpandBtn">⚔️ Quest View ↗</button>
+            </div>
           </div>
         `;
         document.getElementById(`${prefix}CompactExpandBtn`)?.addEventListener('click', () => {
           if (global.MindfluxAudio) global.MindfluxAudio.playPop();
           setExpanded(true);
+        });
+        containerEl.querySelectorAll('[data-cal-claim]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const dk = b.dataset.calClaim;
+            if (markDayClaimed(dk) && adapter?.claimDailyClearBonus) {
+              adapter.claimDailyClearBonus(dk);
+              renderAll();
+            }
+          });
         });
         return;
       }
@@ -358,15 +460,27 @@
           </form>
         `;
 
+      const dayDoneCount = dayItems.filter((x) => x.done).length;
+      const dayAllDone = dayItems.length > 0 && dayDoneCount === dayItems.length;
+      const dayClaimed = getClaimedDaysSet().has(selectedDateKey);
+      const rewardBanner = dayItems.length
+        ? `<div class="cal-day-quest-bar ${dayAllDone ? 'is-cleared' : ''}">
+            <span>${dayAllDone ? '👑 Daily Quest Mastered!' : `⚔️ Daily Quest: Finish ${dayItems.length - dayDoneCount} more for +15 Bonus XP!`}</span>
+            ${dayAllDone && !dayClaimed ? `<button type="button" class="btn btn-lime btn-xs" data-cal-claim="${escapeHtml(selectedDateKey)}">🎁 CLAIM +15 XP</button>` : ''}
+            ${dayAllDone && dayClaimed ? '<span class="badge-brutal badge-lime">✓ BONUS CLAIMED</span>' : ''}
+          </div>`
+        : '';
+
       containerEl.innerHTML = `
         <div class="cal-inspector-head">
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span class="step-stamp">${compactView ? 'SELECTED DAY' : 'DAY PLANNER'}</span>
+            <span class="step-stamp">${compactView ? 'SELECTED DAY' : '⚔️ DAY QUEST BOARD'}</span>
             <strong>${escapeHtml(dtLabel)} (${escapeHtml(selectedDateKey)})</strong>
-            <span class="badge-brutal">${dayItems.length} ${dayItems.length === 1 ? 'item' : 'items'}</span>
+            <span class="badge-brutal">${dayItems.length} ${dayItems.length === 1 ? 'quest' : 'quests'}</span>
           </div>
           ${filterBar}
         </div>
+        ${rewardBanner}
         ${formHtml}
         <div class="${compactView ? 'hero-cal-day-list' : 'cal-day-cards'}">
           ${dayItems.length ? dayItems.map((it) => {
@@ -437,19 +551,37 @@
           renderAll();
         });
       });
+
+      containerEl.querySelectorAll('[data-cal-claim]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const dk = b.dataset.calClaim;
+          if (markDayClaimed(dk) && adapter?.claimDailyClearBonus) {
+            adapter.claimDailyClearBonus(dk);
+            renderAll();
+          }
+        });
+      });
     }
 
     function renderHeroCalendar(items) {
       const season = seasonMetaForMonth(viewMonth);
+      const stats = computeGamifyStats(items);
       if (heroSeasonBadgeEl) heroSeasonBadgeEl.textContent = season.label;
       if (heroBannerEl) heroBannerEl.style.setProperty('--cal-season-grad', season.grad);
-      const total = items.length;
-      const doneCount = items.filter((x) => x.done).length;
-      const open = total - doneCount;
-      const pct = total ? Math.round((doneCount / total) * 100) : 0;
-      if (heroCountPillEl) heroCountPillEl.textContent = `${open} PLANNED`;
+      const pct = stats.total ? Math.round((stats.doneTotal / stats.total) * 100) : 0;
+      if (heroCountPillEl) heroCountPillEl.textContent = `${stats.openTotal} QUESTS`;
+      if (heroStreakBadgeEl) heroStreakBadgeEl.textContent = `🔥 ${stats.streak}d Streak`;
+      if (heroLevelBadgeEl) heroLevelBadgeEl.textContent = `⚔️ Quest Lvl ${stats.level}`;
       if (heroProgressFillEl) heroProgressFillEl.style.width = `${pct}%`;
-      if (heroProgressBadgeEl) heroProgressBadgeEl.textContent = `🏁 ${doneCount}/${total} DONE`;
+      if (heroProgressBadgeEl) heroProgressBadgeEl.textContent = `⭐ ${stats.doneTotal}/${stats.total} · ${stats.calXp} XP`;
+      if (calModalGamifyBar) {
+        calModalGamifyBar.innerHTML = `
+          <span class="cal-gamify-chip cal-chip-streak">🔥 ${stats.streak}d Streak</span>
+          <span class="cal-gamify-chip cal-chip-lvl">⚔️ Quest Lvl ${stats.level}</span>
+          <span class="badge-brutal badge-lime">⭐ ${stats.doneTotal}/${stats.total} Quests Done</span>
+          <span class="badge-brutal">🏆 ${stats.calXp} Calendar XP</span>
+        `;
+      }
       renderMonthGridInto(heroGridEl, heroMonthLabelEl, items, !calendarExpanded);
       renderDayInspectorInto(heroDayPanelEl, items, !calendarExpanded, 'heroCal');
     }

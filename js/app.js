@@ -9,9 +9,13 @@
 
   const FONT_OPTIONS = [
     { id: 'fredoka', label: '🎈 Rounded Studio' },
+    { id: 'quicksand', label: '🌸 Soft Pastel Sans' },
+    { id: 'baloo', label: '🫧 Bubbly Playful' },
+    { id: 'patrick', label: '✏️ Notebook Hand' },
+    { id: 'nunito', label: '☁️ Friendly Cozy' },
     { id: 'space', label: '🚀 Explorer Bold' },
     { id: 'mono', label: '🤖 Robot Code' },
-    { id: 'clean', label: '✨ Super Clean' },
+    { id: 'serif', label: '📖 Storybook Serif' },
   ];
 
   const BG_OPTIONS = [
@@ -71,28 +75,28 @@
 
   const UNIFORM_THEME_RAMPS = {
     sky: {
-      BUILD: '#BAE6FD', CONTENT: '#CFFAFE', PEOPLE: '#DBEAFE', MONEY: '#E0F2FE', LIFE: '#D1EEFC', IDEA: '#C7D2FE',
-      accent: '#0284C7',
+      BUILD: '#E0F2FE', CONTENT: '#E6F7FF', PEOPLE: '#EAF4FF', MONEY: '#ECF8FF', LIFE: '#DFF2FE', IDEA: '#E5EDFF',
+      accent: '#38BDF8',
     },
     lavender: {
-      BUILD: '#E9D5FF', CONTENT: '#DDD6FE', PEOPLE: '#EDE9FE', MONEY: '#F3E8FF', LIFE: '#E0E7FF', IDEA: '#F5D0FE',
-      accent: '#7C3AED',
+      BUILD: '#F3E8FF', CONTENT: '#EDE9FE', PEOPLE: '#F5EEFF', MONEY: '#F8F2FF', LIFE: '#EAEBFF', IDEA: '#FAE8FF',
+      accent: '#A78BFA',
     },
     mint: {
-      BUILD: '#A7F3D0', CONTENT: '#BBF7D0', PEOPLE: '#CCFBF1', MONEY: '#D1FAE5', LIFE: '#DCFCE7', IDEA: '#99F6E4',
-      accent: '#059669',
+      BUILD: '#DCFCE7', CONTENT: '#DDF7EA', PEOPLE: '#E6FAF2', MONEY: '#ECFDF5', LIFE: '#EAFAE8', IDEA: '#D1FAE5',
+      accent: '#34D399',
     },
     peach: {
-      BUILD: '#FECDD3', CONTENT: '#FED7AA', PEOPLE: '#FFE4E6', MONEY: '#FFEDD5', LIFE: '#FBCFE8', IDEA: '#FECACA',
-      accent: '#E11D48',
+      BUILD: '#FFE4E6', CONTENT: '#FFEDD5', PEOPLE: '#FFF0F1', MONEY: '#FFF4E8', LIFE: '#FCE7F3', IDEA: '#FEE2E2',
+      accent: '#FB7185',
     },
     butter: {
-      BUILD: '#FEF08A', CONTENT: '#FDE68A', PEOPLE: '#FEF9C3', MONEY: '#FEF3C7', LIFE: '#ECFCCB', IDEA: '#FDE047',
-      accent: '#CA8A04',
+      BUILD: '#FEF9C3', CONTENT: '#FEF3C7', PEOPLE: '#FFFBEB', MONEY: '#FFF7D6', LIFE: '#F3FAD2', IDEA: '#FDE68A',
+      accent: '#F59E0B',
     },
     'mono-cloud': {
-      BUILD: '#E2E8F0', CONTENT: '#F1F5F9', PEOPLE: '#E5E7EB', MONEY: '#F8FAFC', LIFE: '#EFF6FF', IDEA: '#F3F4F6',
-      accent: '#334155',
+      BUILD: '#F1F5F9', CONTENT: '#F8FAFC', PEOPLE: '#EEF2F6', MONEY: '#F3F4F6', LIFE: '#F0F5FA', IDEA: '#E2E8F0',
+      accent: '#64748B',
     },
   };
 
@@ -324,6 +328,9 @@
     boardOptions: document.getElementById('boardOptions'),
     openBoardSettingsBtn: document.getElementById('openBoardSettingsBtn'),
     remindersSection: document.getElementById('remindersSection'),
+    remindersToggleBtn: document.getElementById('remindersToggleBtn'),
+    remindersToolCount: document.getElementById('remindersToolCount'),
+    collapseRemindersBtn: document.getElementById('collapseRemindersBtn'),
     remindersCount: document.getElementById('remindersCount'),
     remindersOverdueBadge: document.getElementById('remindersOverdueBadge'),
     clearDoneRemindersBtn: document.getElementById('clearDoneRemindersBtn'),
@@ -2677,6 +2684,23 @@
     });
   }
 
+  let remindersPanelOpen = false;
+
+  function setRemindersPanelOpen(open) {
+    remindersPanelOpen = Boolean(open);
+    if (el.remindersSection) {
+      el.remindersSection.classList.toggle('hidden', !remindersPanelOpen);
+    }
+    if (el.remindersToggleBtn) {
+      el.remindersToggleBtn.setAttribute('aria-expanded', remindersPanelOpen ? 'true' : 'false');
+      el.remindersToggleBtn.classList.toggle('is-open', remindersPanelOpen);
+      const arrow = remindersPanelOpen ? '▲' : '▾';
+      const cnt = el.remindersToolCount ? el.remindersToolCount.textContent : '0';
+      el.remindersToggleBtn.innerHTML = `⏰ REMINDERS (<span id="remindersToolCount">${escapeHtml(cnt)}</span>) ${arrow}`;
+      el.remindersToolCount = document.getElementById('remindersToolCount');
+    }
+  }
+
   function renderReminders() {
     if (!el.remindersList || !el.remindersCount) return;
 
@@ -2684,6 +2708,12 @@
     const activeCount = state.reminders.length - doneCount;
     const overdueCount = state.reminders.filter((r) => !r.done && new Date(r.dueAt).getTime() < Date.now()).length;
     el.remindersCount.textContent = `${activeCount} ACTIVE`;
+    if (el.remindersToolCount) {
+      el.remindersToolCount.textContent = String(activeCount);
+    }
+    if (el.remindersToggleBtn) {
+      el.remindersToggleBtn.classList.toggle('has-overdue', overdueCount > 0);
+    }
 
     if (el.remindersOverdueBadge) {
       el.remindersOverdueBadge.classList.toggle('hidden', overdueCount === 0);
@@ -3218,6 +3248,20 @@
         AudioFX.playClick();
         renderSettingsModal();
         el.settingsModal.classList.remove('hidden');
+      });
+    }
+
+    if (el.remindersToggleBtn) {
+      el.remindersToggleBtn.addEventListener('click', () => {
+        AudioFX.playClick();
+        setRemindersPanelOpen(!remindersPanelOpen);
+      });
+    }
+
+    if (el.collapseRemindersBtn) {
+      el.collapseRemindersBtn.addEventListener('click', () => {
+        AudioFX.playClick();
+        setRemindersPanelOpen(false);
       });
     }
 
@@ -4486,7 +4530,16 @@
         recordActivity('sticky', title);
         saveState();
         renderAll();
-        showToast(`📅 Added "${title}" to ${dateKey}!`);
+        showToast(`🗓️ Added "${title}" to ${dateKey}!`);
+      },
+      claimDailyClearBonus(dateKey) {
+        state.xp += 15;
+        recordActivity('calendar_clear', dateKey);
+        saveState();
+        renderTopStats();
+        AudioFX.playVictory();
+        launchConfetti(34);
+        showToast(`👑 Daily Quest Mastered (${dateKey})! +15 Bonus XP!`);
       },
       onExpandChange(expanded) {
         document.body.style.overflow = (expanded || state.deskExpanded || state.boardExpanded) ? 'hidden' : '';
