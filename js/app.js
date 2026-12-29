@@ -372,6 +372,7 @@
     flashcardCounter: document.getElementById('flashcardCounter'),
     flashcardStage: document.getElementById('flashcardStage'),
     fcPrevBtn: document.getElementById('fcPrevBtn'),
+    fcFlipBtn: document.getElementById('fcFlipBtn'),
     fcGotItBtn: document.getElementById('fcGotItBtn'),
     fcNextBtn: document.getElementById('fcNextBtn'),
     infographicPoster: document.getElementById('infographicPoster'),
@@ -1305,6 +1306,8 @@
     }
     state.activeTheme = 'ALL';
     state.deskPositions = {};
+    state.flashcardIdx = 0;
+    state.flashcardFlipped = false;
 
     const firstTimedAct = currentProjectActions.find((a) => a.durationMinutes > 0);
     if (!state.timer.running) {
@@ -3411,7 +3414,10 @@
   // VIEW 5: STUDY FLASHCARDS & BREATHE 4-4-4
   function buildFlashcardDeck() {
     if (!state.result) return [];
-    const academicCards = (Array.isArray(state.result.flashcards) && state.result.flashcards.length)
+    const hasFreshCards = Array.isArray(state.result.flashcards)
+      && state.result.flashcards.length > 0
+      && state.result.flashcards.some((c) => c.cardKind === 'fact' || c.cardKind === 'method');
+    const academicCards = hasFreshCards
       ? state.result.flashcards
       : (Engine.buildAcademicFlashcards ? Engine.buildAcademicFlashcards(state.result, state.rawText) : []);
     const deck = [];
@@ -3422,51 +3428,75 @@
       seenFront.add(k);
       deck.push({
         emoji: fc.emoji || '🧠',
-        catId: fc.catId || 'IDEA',
-        frontTag: fc.frontTag || '🧠 STUDY CARD',
+        catId: fc.catId || 'BUILD',
+        cardKind: fc.cardKind || 'fact',
+        frontTag: fc.frontTag || '📖 STUDY QUESTION',
         frontText: fc.frontText,
-        backTag: fc.backTag || '💡 ANSWER & KEY IDEA',
+        backTag: fc.backTag || '✅ ANSWER',
         backText: fc.backText,
       });
     });
     if (deck.length < 2) {
+      const subj = state.result.subjectProfile || Engine.detectSubjectProfile?.(state.rawText, state.result.actions, state.result.keywords);
+      const topic = state.result.academicTopic || Engine.extractAcademicTopic?.(state.rawText, state.result.actions, state.result.keywords);
       (state.result.actions || []).forEach((a) => {
-        const k = normKey(a.title);
+        const mc = Engine.buildTaskMethodCard ? Engine.buildTaskMethodCard(a, subj, topic) : null;
+        if (!mc) return;
+        const k = normKey(mc.frontText);
         if (!k || seenFront.has(k)) return;
         seenFront.add(k);
-        deck.push({
-          emoji: a.emoji || '⚡',
-          catId: a.theme?.id || 'BUILD',
-          frontTag: `⚡ NEXT MOVE • ${a.theme?.label || 'Focus'}`,
-          frontText: a.title,
-          backTag: '🛠️ EXECUTION NOTE',
-          backText: a.branches?.[0]?.text || `Effort: ${a.badge}`,
-        });
+        deck.push(mc);
       });
     }
     return deck;
+  }
+
+  function formatFlashcardBackHtml(backText) {
+    const raw = String(backText || '').trim();
+    const lines = raw.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length > 1 || /^\d+[.)]\s+/.test(raw)) {
+      const itemsHtml = lines.map((line) => `<li>${escapeHtml(line.replace(/^\d+[.)]\s+/, ''))}</li>`).join('');
+      return `<ol class="flashcard-steps">${itemsHtml}</ol>`;
+    }
+    return `<div class="flashcard-body flashcard-answer-text">${escapeHtml(raw)}</div>`;
   }
 
   function renderFlashcards() {
     const deck = buildFlashcardDeck();
     if (!deck.length) {
       el.flashcardCounter.textContent = '0 / 0';
-      el.flashcardStage.innerHTML = '<div class="col-empty-note">Flux a dump first to build study flashcards!</div>';
+      if (el.fcFlipBtn) el.fcFlipBtn.classList.add('hidden');
+      el.flashcardStage.innerHTML = '<div class="col-empty-note">Flux a study topic or task first to build traditional Q&amp;A and step-by-step Method flashcards!</div>';
       return;
+    }
+    if (el.fcFlipBtn) {
+      el.fcFlipBtn.classList.remove('hidden');
+      el.fcFlipBtn.textContent = state.flashcardFlipped ? '🔄 SHOW QUESTION' : '🔄 SHOW ANSWER';
     }
     const idx = ((state.flashcardIdx % deck.length) + deck.length) % deck.length;
     const card = deck[idx];
-    el.flashcardCounter.textContent = `${idx + 1} / ${deck.length}`;
-    const bg = state.flashcardFlipped ? '#ffffff' : getCategoryColor(card.catId);
+    el.flashcardCounter.textContent = `CARD ${idx + 1} OF ${deck.length}`;
+    const flipped = Boolean(state.flashcardFlipped);
+    const bg = flipped ? '#FFFDF7' : getCategoryColor(card.catId);
 
     el.flashcardStage.innerHTML = `
-      <div id="activeFlashcard" class="flashcard-3d" style="background:${escapeHtml(bg)}">
-        <div class="card-top-row">
-          <span class="badge-brutal">${escapeHtml(state.flashcardFlipped ? card.backTag : card.frontTag)}</span>
-          <span style="font-size:1.35rem">${escapeHtml(state.flashcardFlipped ? '💡' : card.emoji)}</span>
+      <div id="activeFlashcard" class="flashcard-3d index-flashcard ${flipped ? 'is-flipped' : 'is-front'}" style="background:${escapeHtml(bg)}">
+        <div class="flashcard-index-header">
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <span class="badge-brutal ${flipped ? 'badge-lime' : ''}">${flipped ? 'SIDE B • ANSWER / METHOD' : 'SIDE A • QUESTION'}</span>
+            <span class="badge-brutal">${escapeHtml(flipped ? card.backTag : card.frontTag)}</span>
+          </div>
+          <span style="font-size:1.35rem">${escapeHtml(flipped ? '✅' : card.emoji)}</span>
         </div>
-        <div class="flashcard-body">${escapeHtml(state.flashcardFlipped ? card.backText : card.frontText)}</div>
-        <div class="mono-meta" style="text-align:center">${state.flashcardFlipped ? 'TAP TO FLIP BACK ↺' : 'TAP TO FLIP ↻'}</div>
+        <div class="flashcard-content-wrap">
+          ${flipped
+            ? formatFlashcardBackHtml(card.backText)
+            : `<div class="flashcard-body flashcard-question-text">${escapeHtml(card.frontText)}</div>`
+          }
+        </div>
+        <div class="flashcard-index-footer mono-meta">
+          <span>${flipped ? 'CLICK CARD TO FLIP BACK TO QUESTION ↺' : 'THINK FIRST — THEN CLICK CARD OR "SHOW ANSWER" ↻'}</span>
+        </div>
       </div>
     `;
     document.getElementById('activeFlashcard')?.addEventListener('click', () => {
@@ -4929,6 +4959,11 @@
       AudioFX.playClick();
       state.flashcardIdx -= 1;
       state.flashcardFlipped = false;
+      renderFlashcards();
+    });
+    el.fcFlipBtn?.addEventListener('click', () => {
+      AudioFX.playClick();
+      state.flashcardFlipped = !state.flashcardFlipped;
       renderFlashcards();
     });
     el.fcNextBtn.addEventListener('click', () => {

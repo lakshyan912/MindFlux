@@ -851,6 +851,48 @@
       ],
     },
     {
+      rx: /\bstoichiometry|molar\s+mass|chemical\s+equation|balancing\s+equations?\b/i,
+      subject: 'Chemistry',
+      cards: [
+        { tag: '⚗️ STOICHIOMETRY', q: 'What are the 4 standard steps to solve any stoichiometry mass-to-mass problem?', a: '1. Write & balance the chemical equation.\n2. Convert given grams → moles (mass ÷ molar mass).\n3. Multiply by the mole ratio from balanced coefficients (target ÷ given).\n4. Convert target moles → grams (moles × target molar mass).' },
+      ],
+    },
+    {
+      rx: /\benzymes?|catalyst|activation\s+energy\b/i,
+      subject: 'Biology & Life Science',
+      cards: [
+        { tag: '🧬 ENZYME ACTION', q: 'How do enzymes speed up chemical reactions without being consumed?', a: 'Enzymes bind specific substrates at their active site and lower activation energy; extreme heat or pH shifts can denature the active site shape.' },
+      ],
+    },
+    {
+      rx: /\bthermodynamics|entropy|conduction|convection|radiation|heat\s+transfer\b/i,
+      subject: 'Physics & Earth/Space',
+      cards: [
+        { tag: '🔥 HEAT & THERMODYNAMICS', q: 'How do conduction, convection, and radiation differ in how heat transfers?', a: 'Conduction transfers heat via direct particle collisions in solids; convection circulates warmer/cooler fluids; radiation transmits infrared electromagnetic waves through empty space.' },
+      ],
+    },
+    {
+      rx: /\bslope|linear\s+equation|y\s*=\s*mx\s*\+\s*b\b/i,
+      subject: 'Mathematics',
+      cards: [
+        { tag: '📐 LINEAR EQUATIONS', q: 'How do you find the slope and equation of a line from two points (x₁, y₁) and (x₂, y₂)?', a: '1. Compute slope m = (y₂ − y₁) / (x₂ − x₁).\n2. Substitute m and one point into y = mx + b (or point-slope y − y₁ = m(x − x₁)) to solve for y-intercept b.' },
+      ],
+    },
+    {
+      rx: /\bfractions?|decimals?|percentages?|ratios?\b/i,
+      subject: 'Mathematics',
+      cards: [
+        { tag: '📐 CONVERSIONS', q: 'How do you convert reliably between fractions, decimals, and percentages?', a: 'Fraction → Decimal: divide numerator ÷ denominator. Decimal → Percent: multiply by 100 (shift decimal 2 places right). Percent → Fraction: place over 100 and simplify.' },
+      ],
+    },
+    {
+      rx: /\bclimate\s+change|greenhouse\s+effect|carbon\s+cycle\b/i,
+      subject: 'Earth & Environmental Science',
+      cards: [
+        { tag: '🌍 GREENHOUSE EFFECT', q: 'How do greenhouse gases warm Earth’s atmosphere?', a: 'Shortwave sunlight passes through the atmosphere to warm Earth’s surface, while CO₂, CH₄, and H₂O vapor absorb and re-emit outgoing longwave infrared heat.' },
+      ],
+    },
+    {
       rx: /\bfrench revolution|american revolution|industrial revolution|constitution|democracy\b/i,
       subject: 'History & Civics',
       cards: [
@@ -926,9 +968,18 @@
 
   function detectSubjectProfile(rawText, actions, keywords) {
     const corpus = `${rawText || ''} ${(actions || []).map((a) => a.title).join(' ')} ${(keywords || []).join(' ')}`;
+    let bestProf = null;
+    let bestHits = 0;
     for (const prof of SUBJECT_PROFILES) {
-      if (prof.rx.test(corpus)) return prof;
+      const globalRx = new RegExp(prof.rx.source, 'gi');
+      const matches = corpus.match(globalRx);
+      const uniqueHits = matches ? new Set(matches.map((m) => m.toLowerCase())).size : 0;
+      if (uniqueHits > bestHits) {
+        bestHits = uniqueHits;
+        bestProf = prof;
+      }
     }
+    if (bestProf) return bestProf;
     return {
       id: 'general',
       label: actions?.[0]?.theme?.label || 'Focused Study',
@@ -1061,6 +1112,104 @@
     return cards;
   }
 
+  function buildTaskMethodFlashcard(action, subject, topicTitle) {
+    const cleanTitle = cleanGrammarAndCase(action?.title || topicTitle || 'Complete task');
+    const raw = String(action?.raw || cleanTitle);
+    const lower = `${cleanTitle} ${raw}`.toLowerCase();
+    const catId = action?.theme?.id || 'BUILD';
+    const subjLabel = subject?.label || 'Study Guide';
+    const qBase = cleanTitle.charAt(0).toLowerCase() + cleanTitle.slice(1);
+
+    let steps = [];
+    if (/\b(?:stoichiometry|molar|balancing|titration|chemical)\b/.test(lower)) {
+      steps = [
+        'Write and balance the full chemical equation with state symbols.',
+        'Convert given mass or volume to moles (moles = mass ÷ molar mass).',
+        'Apply the mole-to-mole coefficient ratio (moles wanted ÷ moles given).',
+        'Convert resulting moles into grams, liters, or molarity and verify sig figs.',
+      ];
+    } else if (/\b(?:quadratic|algebra|equation|solve|trigonometry|calculus|derivative|integral|geometry|pythagorean|fraction|ratio|math|problems?)\b/.test(lower)) {
+      steps = [
+        'Write down given quantities, unknowns, and the governing theorem or formula.',
+        'Simplify expressions cleanly and apply inverse operations equally to both sides.',
+        'Solve carefully checking signs, order of operations, and domain restrictions.',
+        'Substitute your final value back into the original problem with correct units.',
+      ];
+    } else if (/\b(?:essay|report|write|writing|draft|outline|paragraph|thesis|story|summary)\b/.test(lower)) {
+      steps = [
+        'Write a clear 1-sentence thesis stating your central claim or answer.',
+        'Group 2–3 supporting points—each pairing evidence/quote with explicit reasoning.',
+        'Draft intro context, body paragraphs, and a conclusion tying evidence to the thesis.',
+        'Revise for clear transitions, grammar accuracy, and prompt requirements.',
+      ];
+    } else if (/\b(?:model|volcano|build|create|make|poster|slides|presentation|diagram|craft|draw|sketch|design|project)\b/.test(lower)) {
+      steps = [
+        'Sketch a quick labeled layout showing all required parts and key concepts.',
+        'Gather materials or slide data and assemble the core base structure first.',
+        'Add clear visual labels, captions, or cause-and-effect arrows explaining how it works.',
+        'Check against rubric items and test or rehearse a 60-second walkthrough.',
+      ];
+    } else if (/\b(?:code|program|python|javascript|debug|function|algorithm|recursion|sort|array|app|robotics)\b/.test(lower)) {
+      steps = [
+        'Define exact inputs, return types, and boundary/edge constraints.',
+        'Trace the logic on 1 normal case and 1 empty/boundary input before coding.',
+        'Implement cleanly in small functions without duplicating state logic.',
+        'Run tests covering normal inputs, invalid values, and boundary cases.',
+      ];
+    } else if (/\b(?:spanish|french|german|latin|mandarin|japanese|vocab|vocabulary|conjugat|translate)\b/.test(lower)) {
+      steps = [
+        'Separate each word into its root/stem and tense, gender, or number ending.',
+        'Write out key conjugations or meanings without looking, then check mistakes.',
+        'Build 3 original sentences using the target vocabulary/tense aloud.',
+      ];
+    } else if (/\b(?:lab|experiment|microscope|physics|biology|chemistry|circuit|hypothesis|data)\b/.test(lower)) {
+      steps = [
+        'State the scientific question, hypothesis, independent/dependent variables, and controls.',
+        'Follow procedural steps safely and record raw measurements with exact SI units.',
+        'Analyze trends or equations linking your observations back to the underlying principle.',
+      ];
+    } else if (/\b(?:study|review|memorize|learn|read|chapters?|flashcards?|quiz|test|exam|midterm|final)\b/.test(lower)) {
+      const domainFocus = (subject?.conceptTerms && subject.conceptTerms.length)
+        ? ` (${subject.conceptTerms.join(', ')})`
+        : '';
+      steps = [
+        `Write down everything you recall about ${topicTitle || qBase}${domainFocus} before opening notes.`,
+        'Fill missing gaps directly from your study notes, diagrams, or definitions.',
+        'Test yourself with contrast questions (e.g., how related terms or causes differ).',
+        'Work 2–3 practice problems or explain the concept aloud from memory.',
+      ];
+    } else if (/\b(?:practice|rehearsal|violin|piano|guitar|music|soccer|basketball|swim|sport)\b/.test(lower)) {
+      steps = [
+        'Spend 5 minutes warming up fundamentals slowly with clean form or pitch.',
+        'Isolate the hardest section/drill and repeat cleanly 3 times before full speed.',
+        'Run through at full tempo and note 1 concrete detail to refine next session.',
+      ];
+    } else if (/\b(?:submit|turn in|email|call|send|attend|appointment|dentist|doctor|pack|clean|buy|feed)\b/.test(lower)) {
+      steps = [
+        'Gather all required files, supplies, or details ahead of time.',
+        `Execute "${cleanTitle}" completely without partial steps left undone.`,
+        'Double-check confirmation, calendar/location accuracy, or final handoff.',
+      ];
+    } else {
+      steps = [
+        `Break "${cleanTitle}" into 2–3 concrete physical or digital deliverables.`,
+        'Finish the core milestone first without multitasking.',
+        'Verify the output works completely and mark done.',
+      ];
+    }
+
+    return {
+      id: uid('fc'),
+      emoji: action?.emoji || subject?.emoji || '📋',
+      catId,
+      cardKind: 'method',
+      frontTag: `🛠️ METHOD • ${subjLabel}`,
+      frontText: `How do you complete: ${qBase}?`,
+      backTag: '📋 STEP-BY-STEP METHOD',
+      backText: steps.map((st, idx) => `${idx + 1}. ${st}`).join('\n'),
+    };
+  }
+
   function buildAcademicFlashcards(result, rawText) {
     const subject = result.subjectProfile || detectSubjectProfile(rawText, result.actions, result.keywords);
     const topicTitle = result.academicTopic || extractAcademicTopic(rawText, result.actions, result.keywords);
@@ -1073,71 +1222,73 @@
       const k = String(c.frontText || '').toLowerCase().trim();
       if (!k || seenFront.has(k)) return;
       seenFront.add(k);
-      deck.push({ id: uid('fc'), ...c });
+      deck.push({ id: c.id || uid('fc'), ...c });
     };
 
-    // Layer 1: Factual definitions, components & formulas extracted directly from user notes
-    extractPromptFactualCards(rawText, subject, primaryCat).forEach(pushCard);
+    // Layer 1: Factual definitions, components, formulas & processes from user notes
+    extractPromptFactualCards(rawText, subject, primaryCat).forEach((fc) => pushCard({ ...fc, cardKind: 'fact' }));
 
-    // Layer 2: Curated factual concept bank matching academic concepts in the prompt
+    // Layer 2: Curated factual concept Q&A with real answers
     for (const bankEntry of FACTUAL_CONCEPT_BANK) {
       if (bankEntry.rx.test(corpus)) {
         bankEntry.cards.forEach((fc) => {
           pushCard({
             emoji: subject.emoji || '📚',
             catId: primaryCat,
+            cardKind: 'fact',
             frontTag: `${fc.tag} · ${bankEntry.subject}`,
             frontText: fc.q,
-            backTag: '✅ FACTUAL ANSWER',
+            backTag: '✅ ANSWER',
             backText: fc.a,
           });
         });
       }
     }
 
-    // Layer 3: Discipline-grounded factual cards for unseen topics without generic boilerplate
-    if (deck.length < 3) {
+    // Layer 3: Discipline-level factual Q&A cards when fewer than 2 concept cards matched
+    if (deck.length < 2) {
       const genFn = SUBJECT_FACTUAL_CARDS[subject.id];
       if (typeof genFn === 'function') {
         genFn(topicTitle).forEach((fc) => {
           pushCard({
             emoji: subject.emoji || '📚',
             catId: primaryCat,
+            cardKind: 'fact',
             frontTag: `${fc.tag} · ${subject.label}`,
             frontText: fc.q,
-            backTag: '💡 CORE PRINCIPLE',
+            backTag: '✅ KEY PRINCIPLE & ANSWER',
             backText: fc.a,
           });
         });
       }
     }
 
-    // Layer 4: Open questions from the brain dump formatted as specific Q&A checks
+    // Layer 4: Step-by-step Method cards for the user's specific actionable tasks
+    (result.actions || []).slice(0, 4).forEach((a) => {
+      const actionSubject = detectSubjectProfile(`${a.title} ${a.raw || ''}`, [a], []);
+      pushCard(buildTaskMethodFlashcard(a, actionSubject.id !== 'general' ? actionSubject : subject, topicTitle));
+    });
+
+    // Layer 5: Open questions matched against factual knowledge or answered with concrete investigation steps
     (result.parking || []).forEach((q) => {
       const qClean = cleanGrammarAndCase(q.title);
+      const qText = qClean.endsWith('?') ? qClean : `${qClean}?`;
+      const matchingBank = FACTUAL_CONCEPT_BANK.find((b) => b.rx.test(qText));
+      const matchedAnswer = matchingBank?.cards?.[0]?.a;
       pushCard({
         emoji: '❓',
         catId: q.theme?.id || primaryCat,
-        frontTag: `❓ KEY QUESTION · ${subject.label}`,
-        frontText: qClean.endsWith('?') ? qClean : `${qClean}?`,
-        backTag: '🎯 TARGET ANSWER CHECK',
-        backText: `Identify the defining mechanism, evidence, and units/examples relating "${topicTitle}" to ${qClean.replace(/\?$/, '')}.`,
+        cardKind: matchedAnswer ? 'fact' : 'method',
+        frontTag: `❓ STUDY QUESTION · ${subject.label}`,
+        frontText: qText,
+        backTag: matchedAnswer ? '✅ ANSWER' : '📋 HOW TO ANSWER',
+        backText: matchedAnswer || [
+          `1. Define the main term or subject asked in "${qClean.replace(/\?$/, '')}".`,
+          `2. Check the exact formula, causal rule, or materials list needed for ${topicTitle}.`,
+          '3. Verify the concrete answer using class notes or test observations before proceeding.',
+        ].join('\n'),
       });
     });
-
-    // Ensure every study session has concrete flashcards if input was purely operational tasks
-    if (deck.length < 2) {
-      (result.actions || []).slice(0, 4).forEach((a, idx) => {
-        pushCard({
-          emoji: a.emoji || subject.emoji || '🎯',
-          catId: a.theme?.id || primaryCat,
-          frontTag: `🎯 STEP ${idx + 1} · ${subject.label}`,
-          frontText: `What defines complete mastery of: ${a.title}?`,
-          backTag: '✅ COMPLETION STANDARD',
-          backText: `${a.title}${a.durationMinutes ? ` (${a.durationMinutes} min focused block)` : ''} — summarize key definitions, verify practice accuracy, and log completion.`,
-        });
-      });
-    }
 
     return deck.slice(0, 12);
   }
@@ -1694,6 +1845,7 @@
     inferSuggestedDateKey,
     detectSubjectProfile,
     extractAcademicTopic,
+    buildTaskMethodCard: buildTaskMethodFlashcard,
     buildAcademicFlashcards,
     estimateStudySession,
     derivePrimaryProjectName,
