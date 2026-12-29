@@ -28,51 +28,74 @@
     const snap = bridge ? bridge.getSnapshot() : {
       xp: 0, rank: 'Spark Hatchling', stickiesCount: 0, bigNotesCount: 0,
       missionsTotal: 0, missionsDone: 0, pendingReminders: [], activityLog: [],
-      unfinishedMissions: [], topKeywords: [],
+      xpLedger: [], projects: [], unfinishedMissions: [], topKeywords: [],
     };
-    const capStats = global.MindfluxCapsule?.getStats ? global.MindfluxCapsule.getStats() : { total: 0, opened: 0 };
+    const capStats = global.MindfluxCapsule?.getStats ? global.MindfluxCapsule.getStats() : { total: 0, opened: 0, ready: 0, items: [] };
     const vaultStats = global.MindfluxVault?.getStats ? global.MindfluxVault.getStats() : { total: 0, items: [] };
     const cutoff = cutoffMsForPeriod(period);
-
-    const periodEvents = (snap.activityLog || []).filter((e) => (e.at || 0) >= cutoff);
-    const ideasCaptured = Math.max(
-      snap.stickiesCount + snap.bigNotesCount + snap.missionsTotal,
-      periodEvents.filter((e) => e.kind === 'press' || e.kind === 'sticky' || e.kind === 'snap_converted').length
-    );
-    const tasksCompleted = snap.missionsDone + (snap.doneStickiesCount || 0) + (snap.doneRemindersCount || 0);
     const periodLabel = period === 'month' ? 'THIS MONTH' : (period === 'year' ? 'THIS YEAR' : 'THIS WEEK');
 
-    const totalWork = snap.missionsTotal + snap.stickiesCount + snap.bigNotesCount;
-    const completionPct = totalWork > 0 ? Math.min(100, Math.round((tasksCompleted / totalWork) * 100)) : 100;
+    const getTs = (e) => Number(e?.at ?? e?.timestamp ?? e?.ts ?? 0) || 0;
+    const periodEvents = (snap.activityLog || []).filter((e) => getTs(e) >= cutoff);
+    const ledgerPeriod = (snap.xpLedger || []).filter((e) => getTs(e) >= cutoff);
+    const periodXp = ledgerPeriod.reduce((sum, x) => sum + (Number(x?.amount) || 0), 0);
+
+    const ideaKinds = new Set(['press', 'sticky', 'bignote', 'snap_captured', 'project_group', 'capsule_created']);
+    const doneKinds = new Set(['mission_done', 'desk_done', 'reminder_done', 'together_done', 'study_session']);
+
+    const ideasCaptured = periodEvents.filter((e) => ideaKinds.has(e.kind)).length;
+    const tasksCompleted = periodEvents.filter((e) => doneKinds.has(e.kind)).length;
+
+    const periodCapsulesOpened = (capStats.items || []).filter((c) => c.opened && c.openedAt && new Date(c.openedAt).getTime() >= cutoff).length;
+    const periodVaultCount = (vaultStats.items || []).filter((v) => {
+      const ts = new Date(v.createdAt || v.completedDate || 0).getTime();
+      return Number.isFinite(ts) && ts >= cutoff;
+    }).length;
 
     const unfinished = (snap.unfinishedMissions || []).slice(0, 3);
-    const topKws = (snap.topKeywords || []).slice(0, 4);
+    const activeOpen = unfinished.length + (snap.pendingReminders || []).length;
+    const denom = tasksCompleted + activeOpen;
+    const completionPct = denom > 0 ? Math.min(100, Math.round((tasksCompleted / denom) * 100)) : (tasksCompleted > 0 ? 100 : 0);
 
-    let insightText = 'You are building consistent creative momentum — keep pairing short sprints with quick wins!';
-    if (unfinished.length > 0) {
-      insightText = `You captured great ideas, with ${unfinished.length} key mission(s) still waiting. Tackle "${unfinished[0]}" first in a 10-minute Focus Sprint!`;
-    } else if (vaultStats.total > 0) {
-      insightText = `Zero backlog drag and ${vaultStats.total} trophy item(s) archived in your Flux Vault — ready for a bigger challenge!`;
+    const topKws = (snap.topKeywords || []).slice(0, 4);
+    const activeDays = new Set(periodEvents.map((e) => {
+      const dt = new Date(getTs(e));
+      return `${dt.getFullYear()}-${dt.getMonth() + 1}-${dt.getDate()}`;
+    })).size;
+
+    let insightText = `No completed sessions logged yet in ${periodLabel.toLowerCase()} — finish 1 quest or flashcard deck to light up your stats!`;
+    if (tasksCompleted > 0 || ideasCaptured > 0) {
+      if (unfinished.length > 0) {
+        insightText = `In ${periodLabel.toLowerCase()}, you completed ${tasksCompleted} task(s) across ${activeDays} active day(s) and earned ${periodXp} XP. Up next: "${unfinished[0]}".`;
+      } else {
+        insightText = `Awesome ${periodLabel.toLowerCase()}! ${tasksCompleted} task(s) completed, ${periodXp} XP earned across ${activeDays} active day(s), and zero open mission backlog.`;
+      }
     }
 
     const nextPriorities = [];
     if (unfinished[0]) nextPriorities.push(`Finish "${unfinished[0]}"`);
-    if ((snap.pendingReminders || [])[0]) nextPriorities.push(`Prepare for "${snap.pendingReminders[0].title}"`);
+    if ((snap.pendingReminders || [])[0]) nextPriorities.push(`Handle reminder: "${snap.pendingReminders[0].title}"`);
     if (capStats.ready > 0) nextPriorities.push(`Open your ${capStats.ready} ready Time Capsule(s)`);
-    if (nextPriorities.length < 3) nextPriorities.push('Capture 1 Snap & Flux study sketch into Flashcards');
-    if (nextPriorities.length < 3) nextPriorities.push('Archive 1 completed win in your Flux Vault');
+    if (!nextPriorities.length && (snap.projects || []).length) {
+      const inProg = snap.projects.find((p) => p.status !== 'completed');
+      if (inProg) nextPriorities.push(`Resume project "${inProg.name}"`);
+    }
+    if (!nextPriorities.length) nextPriorities.push('Capture your next focus goal in Idea Playground');
 
     return {
       period,
       periodLabel,
-      xp: snap.xp,
+      xp: periodXp,
+      totalXp: snap.xp,
+      activeDays,
       rank: snap.rank,
       ideasCaptured,
       tasksCompleted,
       completionPct,
-      vaultCount: vaultStats.total,
+      vaultCount: periodVaultCount,
+      totalVaultCount: vaultStats.total,
       capsulesTotal: capStats.total,
-      capsulesOpened: capStats.opened,
+      capsulesOpened: periodCapsulesOpened,
       unfinished,
       topKws,
       insightText,
@@ -180,9 +203,9 @@
         {
           bg: 'linear-gradient(145deg, #FFD6E8 0%, #FFE8F2 100%)',
           tag: `✨ ${d.periodLabel} ERA`,
-          big: `${d.xp} XP`,
-          title: `You're rolling as ${d.rank}!`,
-          body: `You captured ${d.ideasCaptured} ideas and completed ${d.tasksCompleted} tasks (${d.completionPct}% execution rate).`,
+          big: `+${d.xp} XP`,
+          title: `${d.rank} (Total: ${d.totalXp} XP)`,
+          body: `In ${d.periodLabel.toLowerCase()}, you captured ${d.ideasCaptured} ideas and completed ${d.tasksCompleted} tasks across ${d.activeDays} active day(s).`,
         },
         {
           bg: 'linear-gradient(145deg, #CFE8FF 0%, #E3D5FF 100%)',
@@ -332,5 +355,5 @@
     return { openModal, closeModal };
   }
 
-  global.MindfluxReplay = { init: initReplayModule };
+  global.MindfluxReplay = { init: initReplayModule, computeReplayData };
 })(window);

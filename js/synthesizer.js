@@ -122,9 +122,14 @@
       label: 'School & Study',
       color: 'ice',
       words: [
-        'homework', 'math', 'science', 'reading', 'spelling', 'project', 'poster',
-        'quiz', 'test', 'book', 'report', 'study', 'slides', 'class', 'school',
-        'volcano', 'dinosaur', 'space', 'planet', 'robot', 'build', 'finish',
+        'homework', 'math', 'mathematics', 'algebra', 'geometry', 'calculus', 'fractions',
+        'science', 'biology', 'photosynthesis', 'chlorophyll', 'cell', 'chemistry', 'atom',
+        'molecule', 'reaction', 'physics', 'gravity', 'circuit', 'history', 'civilization',
+        'essay', 'thesis', 'literature', 'grammar', 'vocabulary', 'spanish', 'french',
+        'reading', 'spelling', 'project', 'quiz', 'test', 'exam', 'midterm', 'final',
+        'book', 'report', 'study', 'slides', 'class', 'school', 'volcano', 'solar system',
+        'planet', 'robot', 'coding', 'python', 'algorithm', 'lab', 'experiment', 'research',
+        'build', 'finish',
       ],
     },
     {
@@ -134,7 +139,7 @@
       words: [
         'lego', 'minecraft', 'roblox', 'game', 'play', 'draw', 'paint', 'comic',
         'craft', 'art', 'music', 'piano', 'guitar', 'story', 'origami', 'sticker',
-        'sketch', 'design', 'thumbnail', 'poster',
+        'sketch', 'design', 'thumbnail', 'animation', 'video',
       ],
     },
     {
@@ -266,8 +271,14 @@
     const quickFixes = [
       [/\bteh\b/gi, 'the'],
       [/\badn\b/gi, 'and'],
-      [/\bremidner\b|\bremainder\b/gi, 'reminder'],
+      [/\bremidner\b|\bremainder\b|\bremnder\b/gi, 'reminder'],
+      [/\btommorow\b|\btommorrow\b|\btomrw\b/gi, 'tomorrow'],
       [/\bhomewrk\b|\bhomewrok\b/gi, 'homework'],
+      [/\bscince\b/gi, 'science'],
+      [/\bbiolgy\b/gi, 'biology'],
+      [/\bchemstry\b/gi, 'chemistry'],
+      [/\bmathmatics\b/gi, 'mathematics'],
+      [/\bprojcet\b|\bprojct\b/gi, 'project'],
       [/\bprioty\b/gi, 'priority'],
       [/\bi\b/g, 'I'],
       [/\bim\b/gi, "I'm"],
@@ -509,68 +520,306 @@
   }
 
   /**
-   * Build initial Mindmap nodes & edges from synthesis result
+   * Detect academic subject & domain structure for tailored Mindmaps, Flashcards & Timed Study Sessions
    */
-  function buildMindmap(result) {
-    const topic = result.keywords[0]
-      ? `${result.keywords[0].toUpperCase()} STUDIO`
-      : 'MINDFLUX CORE';
+  const SUBJECT_PROFILES = [
+    {
+      id: 'biology',
+      label: 'Biology & Life Science',
+      emoji: '🧬',
+      rx: /\b(biology|biolgy|photosynthesis|chlorophyll|cell|mitosis|dna|ecosystem|organism|plant|respiration|osmosis|anatomy|genetics|biome|volcano\s+mold|evolution)\b/i,
+      branches: ['Core Biological Concepts', 'Process & Inputs/Outputs', 'Examples & Lab Checks'],
+      cardPrompts: [
+        { tag: '🧬 MECHANISM CHECK', q: (t) => `In ${t}, what are the inputs, key cellular structure, and final outputs?`, a: (d) => `Review the biochemical inputs → process steps → outputs involved in ${d}.` },
+        { tag: '🌱 FEYNMAN EXPLAIN', q: (t) => `Explain ${t} simply in 2 sentences as if teaching a classmate.`, a: (d) => `Self-check: did you name the key structure and why ${d} matters to living organisms?` },
+      ],
+    },
+    {
+      id: 'chemistry',
+      label: 'Chemistry',
+      emoji: '⚗️',
+      rx: /\b(chemistry|chemstry|atom|molecule|reaction|acid|base|ph|compound|element|periodic|covalent|ionic|mole|equation|baking\s+soda|vinegar)\b/i,
+      branches: ['Definitions & Bonding', 'Reactions & Balanced Equations', 'Lab Observation & Safety'],
+      cardPrompts: [
+        { tag: '⚗️ REACTION CHECK', q: (t) => `What reactants, observable changes, and products occur in ${t}?`, a: (d) => `Verify atom conservation, reaction state changes, and formulas for ${d}.` },
+        { tag: '🧪 CONCEPT CONTRAST', q: (t) => `How do you distinguish the main chemical properties in ${t}?`, a: (d) => `Recall key property clues (charge, state, pH, or bonding) in ${d}.` },
+      ],
+    },
+    {
+      id: 'physics_space',
+      label: 'Physics & Earth/Space',
+      emoji: '🔭',
+      rx: /\b(physics|force|gravity|motion|velocity|acceleration|circuit|voltage|energy|wave|light|volcano|planet|solar\s+system|earth|tectonic|magma|orbit|magnet|thermodynamics)\b/i,
+      branches: ['Physical Principles & Laws', 'Forces, Variables & Units', 'Model / Real-World Example'],
+      cardPrompts: [
+        { tag: '⚡ LAW & VARIABLES', q: (t) => `Which physical law or force governs ${t}, and what variables affect it?`, a: (d) => `Check exact SI units, cause → effect relationships, and diagrams for ${d}.` },
+        { tag: '🌍 MODEL APPLICATION', q: (t) => `How does your model or real-world example demonstrate ${t}?`, a: (d) => `Connect each visual part in ${d} back to the underlying scientific principle.` },
+      ],
+    },
+    {
+      id: 'math',
+      label: 'Mathematics',
+      emoji: '📐',
+      rx: /\b(math|mathematics|algebra|geometry|calculus|fraction|decimal|percent|equation|quadratic|triangle|pythagorean|slope|derivative|integral|probability|statistics|ratio)\b/i,
+      branches: ['Formulas & Theorems', 'Step-by-Step Solving Method', 'Edge Cases & Worked Drill'],
+      cardPrompts: [
+        { tag: '📐 FORMULA RECALL', q: (t) => `State the exact formula, theorem, or rule needed to solve ${t} without peeking.`, a: (d) => `Write out symbols and conditions where the formula for ${d} applies.` },
+        { tag: '✏️ WORKED PROBLEM', q: (t) => `Walk through a sample problem in ${t}: what mistake should you watch out for?`, a: (d) => `Verify sign flips, order of operations, and units before boxing your answer in ${d}.` },
+      ],
+    },
+    {
+      id: 'history',
+      label: 'History & Social Studies',
+      emoji: '🏛️',
+      rx: /\b(history|civilization|revolution|constitution|mesopotamia|egypt|rome|democracy|war|treaty|explorer|timeline|geography|economy|government|empire)\b/i,
+      branches: ['Timeline & Key Figures', 'Causes & Turning Points', 'Historical Impact & Evidence'],
+      cardPrompts: [
+        { tag: '🏛️ CAUSE & EFFECT', q: (t) => `What caused ${t}, and what changed afterward?`, a: (d) => `Link 2 root causes to 2 major outcomes or historical primary evidence for ${d}.` },
+        { tag: '📜 KEY DATES & PEOPLE', q: (t) => `Who were the key figures or civilizations in ${t} and what was their role?`, a: (d) => `Place ${d} in chronological order with geographic context.` },
+      ],
+    },
+    {
+      id: 'literature',
+      label: 'Literature & Writing',
+      emoji: '✍️',
+      rx: /\b(essay|thesis|paragraph|outline|novel|chapter|poem|grammar|rhetoric|story|book\s+report|character|metaphor|literature|writing|reading|comprehension)\b/i,
+      branches: ['Thesis & Central Idea', 'Evidence & Literary Devices', 'Structure & Revision Check'],
+      cardPrompts: [
+        { tag: '✍️ CLAIM & EVIDENCE', q: (t) => `What is your central claim or theme in ${t}, and which quote/detail proves it?`, a: (d) => `Pair every topic sentence in ${d} with textual evidence + analysis.` },
+        { tag: '📖 ACTIVE COMPREHENSION', q: (t) => `Summarize the core conflict, argument, or turning point in ${t}.`, a: (d) => `Connect character motivation or author purpose back to the conclusion of ${d}.` },
+      ],
+    },
+    {
+      id: 'coding',
+      label: 'Computer Science',
+      emoji: '💻',
+      rx: /\b(coding|programming|python|javascript|html|css|algorithm|loop|function|variable|array|database|debug|software|app|robotics)\b/i,
+      branches: ['Core Logic & Data Structures', 'Implementation Steps', 'Edge Cases & Tests'],
+      cardPrompts: [
+        { tag: '💻 TRACE & COMPLEXITY', q: (t) => `Trace how inputs flow through ${t} and what edge case could break it.`, a: (d) => `Check empty/null inputs, loop bounds, and expected output types for ${d}.` },
+      ],
+    },
+    {
+      id: 'languages',
+      label: 'World Languages',
+      emoji: '🗣️',
+      rx: /\b(spanish|french|german|latin|mandarin|japanese|vocabulary|vocab|conjugat|translate|pronunciation|phrase)\b/i,
+      branches: ['Core Vocabulary & Meanings', 'Grammar & Conjugation Patterns', 'Speaking / Conversation Practice'],
+      cardPrompts: [
+        { tag: '🗣️ ACTIVE RECALL', q: (t) => `Recall 5 core terms or grammar patterns from ${t} and use 1 in a full sentence.`, a: (d) => `Test spelling, gender/tense agreement, and spoken pronunciation for ${d}.` },
+      ],
+    },
+  ];
+
+  function detectSubjectProfile(rawText, actions, keywords) {
+    const corpus = `${rawText || ''} ${(actions || []).map((a) => a.title).join(' ')}`;
+    for (const prof of SUBJECT_PROFILES) {
+      if (prof.rx.test(corpus)) return prof;
+    }
+    return {
+      id: 'general',
+      label: actions?.[0]?.theme?.label || 'Study & Project Craft',
+      emoji: '🧠',
+      branches: ['Core Concepts', 'Action Plan & Milestones', 'Review & Self-Test'],
+      cardPrompts: [
+        { tag: '🧠 ACTIVE RECALL', q: (t) => `Without looking at notes, list the 3 most important takeaways for ${t}.`, a: (d) => `Compare your recall list against your project steps & checklist for ${d}.` },
+        { tag: '🎯 EXECUTION CHECK', q: (t) => `What is the highest-impact next step to move ${t} forward cleanly?`, a: (d) => `Break ${d} into a focused sprint with clear completion criteria.` },
+      ],
+    };
+  }
+
+  function buildAcademicFlashcards(result, rawText) {
+    const subject = result.subjectProfile || detectSubjectProfile(rawText, result.actions, result.keywords);
+    const topic = result.keywords?.[0]
+      ? result.keywords.slice(0, 2).join(' & ')
+      : (result.actions?.[0]?.title || 'this topic');
+    const deck = [];
+    const seenFront = new Set();
+
+    const pushCard = (c) => {
+      const k = String(c.frontText || '').toLowerCase().trim();
+      if (!k || seenFront.has(k)) return;
+      seenFront.add(k);
+      deck.push({ id: uid('fc'), ...c });
+    };
+
+    // 1. Subject-specific recall & comprehension cards
+    (subject.cardPrompts || []).forEach((cp, idx) => {
+      pushCard({
+        emoji: subject.emoji || '📚',
+        catId: result.themes?.[0]?.id || 'BUILD',
+        frontTag: `${cp.tag} · ${subject.label}`,
+        frontText: cp.q(topic),
+        backTag: '💡 STUDY KEY & RUBRIC',
+        backText: cp.a(topic),
+      });
+    });
+
+    // 2. Open questions converted into targeted recall prompts
+    (result.parking || []).forEach((q) => {
+      pushCard({
+        emoji: '❓',
+        catId: q.theme?.id || 'BUILD',
+        frontTag: '❓ CONCEPT QUESTION',
+        frontText: q.title.endsWith('?') ? q.title : `${q.title}?`,
+        backTag: '🔍 CHECKPOINTS & SOURCES',
+        backText: `Review class notes, textbook examples, or your project outline on "${topic}" to verify the answer.`,
+      });
+    });
+
+    // 3. Action items converted into procedural / deliverable mastery checks (skip trivial chores/hooks)
+    (result.actions || []).slice(0, 6).forEach((a, idx) => {
+      const clean = a.title;
+      const cat = a.theme?.id || 'BUILD';
+      pushCard({
+        emoji: a.emoji || subject.emoji || '🎯',
+        catId: cat,
+        frontTag: `🧩 STEP ${idx + 1} MASTERY · ${subject.label}`,
+        frontText: `How will you complete and verify: "${clean}"?`,
+        backTag: '✅ VERIFICATION STANDARD',
+        backText: a.branches?.length
+          ? a.branches.map((b) => `${b.emoji || '•'} ${b.text}`).join(' | ')
+          : `Target (${a.badge}): Complete "${clean}", double-check accuracy against requirements, and mark done on Mega Board.`,
+      });
+    });
+
+    return deck.slice(0, 12);
+  }
+
+  function estimateStudySession(rawText, actions, flashcards, subject) {
+    const lower = `${rawText || ''} ${(actions || []).map((a) => a.title).join(' ')}`.toLowerCase();
+    const count = (actions || []).length;
+    let recommendedMinutes = 15;
+    let focusStyle = 'Focused Study Sprint';
+
+    if (/\b(exam|midterm|final|big project|research paper|model|presentation)\b/.test(lower) || count >= 5) {
+      recommendedMinutes = 25;
+      focusStyle = 'Deep Pomodoro Study Block (25m focus + 5m recall break)';
+    } else if (/\b(essay|lab|chapters?|biology|chemistry|physics|calculus|algebra|history)\b/.test(lower) || count >= 3) {
+      recommendedMinutes = 20;
+      focusStyle = 'Active Recall + Practice Block';
+    } else if (/\b(flashcard|vocab|quiz|quick review)\b/.test(lower) || count <= 1) {
+      recommendedMinutes = 10;
+      focusStyle = 'Quick Active-Recall Drill';
+    }
+
+    return {
+      recommendedMinutes,
+      focusStyle,
+      subjectLabel: `${subject.emoji} ${subject.label}`,
+      cardCount: (flashcards || []).length,
+    };
+  }
+
+  function derivePrimaryProjectName(rawText, result) {
+    const actions = result?.actions || [];
+    const kws = result?.keywords || [];
+    const stripTemp = (s) => String(s || '')
+      .replace(/\b(today|tomorrow|tonight|morning|evening|afternoon|next week|every\s+\w+|at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\b/gi, '')
+      .replace(/^(?:finish|complete|do|make|build|work on|study for|prepare|prep|start)\s+/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    // Score candidate lines/actions by richness & academic/project priority rather than quick-win sort order
+    const firstRawLine = String(rawText || '').split(/[\n.!?]+/)[0] || '';
+    const candidates = [
+      ...actions.map((a) => ({ raw: a.title, score: a.title.split(/\s+/).length * 2 + (a.theme?.id === 'BUILD' ? 4 : 0) })),
+      { raw: firstRawLine, score: firstRawLine.split(/\s+/).length + 2 },
+    ].sort((a, b) => b.score - a.score);
+
+    const best = stripTemp(candidates[0]?.raw || '');
+    if (best && best.length >= 4) {
+      const cap = best.charAt(0).toUpperCase() + best.slice(1);
+      return cap.length > 34 ? `${cap.slice(0, 31).trim()}...` : cap;
+    }
+    if (kws.length) {
+      const phrase = kws.slice(0, 2).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+      return phrase.slice(0, 32);
+    }
+    return 'Started Study Project';
+  }
+
+  /**
+   * Build subject-specific Mindmap nodes & edges from synthesis result
+   */
+  function buildMindmap(result, rawText = '') {
+    const subject = result.subjectProfile || detectSubjectProfile(rawText, result.actions, result.keywords);
+    const topicLabel = result.keywords?.[0] ? result.keywords[0].toUpperCase() : 'STUDY';
+    const rootTitle = subject.id !== 'general'
+      ? `${subject.emoji} ${subject.label.split('&')[0].trim().toUpperCase()}: ${topicLabel}`
+      : `${subject.emoji} ${topicLabel} STUDIO`;
 
     const nodes = [
       {
         id: 'root',
         parentId: null,
         kind: 'ROOT',
-        categoryId: 'IDEA',
-        title: topic,
+        categoryId: 'BUILD',
+        title: rootTitle,
         x: 420,
-        y: 60,
+        y: 24,
       },
     ];
 
-    const themes = result.themes.length
-      ? result.themes
-      : [{ id: 'IDEA', label: 'Wildcard' }];
-
-    // Include hooks as a dedicated top-level branch so zero nodes ever collide on initial render
-    const branchGroups = themes.map((t) => ({
-      id: `theme_${t.id}`,
-      categoryId: t.id,
-      title: t.label,
-      children: [
-        ...result.actions.filter((a) => a.theme.id === t.id).map((a) => ({
+    // Subject-specific taxonomy branches
+    const branchTitles = subject.branches || ['Core Concepts', 'Tasks & Deliverables', 'Review & Recall'];
+    const actionsByTheme = result.actions || [];
+    const branchGroups = [
+      {
+        id: 'theme_CORE',
+        categoryId: 'BUILD',
+        title: `${subject.emoji} ${branchTitles[0]}`,
+        children: (result.keywords || []).slice(0, 3).map((kw, i) => ({
+          id: `mm_kw_${i}`,
+          kind: 'CONCEPT',
+          title: `Key Concept: ${kw.charAt(0).toUpperCase() + kw.slice(1)}`,
+          categoryId: 'BUILD',
+        })),
+      },
+      {
+        id: 'theme_STEPS',
+        categoryId: actionsByTheme[0]?.theme?.id || 'CONTENT',
+        title: `🛠️ ${branchTitles[1]}`,
+        children: actionsByTheme.slice(0, 4).map((a) => ({
           id: `mm_${a.id}`,
-          kind: 'ACTION',
+          kind: 'MISSION',
           title: a.title,
-          categoryId: t.id,
+          categoryId: a.theme?.id || 'BUILD',
         })),
-        ...result.parking.filter((p) => p.theme.id === t.id).map((p) => ({
-          id: `mm_${p.id}`,
-          kind: 'QUESTION',
-          title: p.title,
-          categoryId: t.id,
-        })),
-      ],
-    }));
+      },
+      {
+        id: 'theme_RECALL',
+        categoryId: 'LIFE',
+        title: `🧠 ${branchTitles[2]}`,
+        children: [
+          ...(result.parking || []).slice(0, 2).map((p) => ({
+            id: `mm_${p.id}`,
+            kind: 'QUESTION',
+            title: p.title,
+            categoryId: p.theme?.id || 'IDEA',
+          })),
+          ...(result.flashcards || []).slice(0, 2).map((fc) => ({
+            id: `mm_${fc.id}`,
+            kind: 'RECALL',
+            title: fc.frontText.slice(0, 62),
+            categoryId: fc.catId || 'BUILD',
+          })),
+        ],
+      },
+    ].filter((g) => g.children.length > 0);
 
-    if (result.hooks.length) {
+    if (!branchGroups.length) {
       branchGroups.push({
-        id: 'theme_HOOKS',
-        categoryId: 'CONTENT',
-        title: 'Catchy Hooks',
-        children: result.hooks.slice(0, 2).map((h) => ({
-          id: `mm_${h.id}`,
-          kind: 'HOOK',
-          title: h.title,
-          categoryId: h.theme ? h.theme.id : 'CONTENT',
-        })),
+        id: 'theme_BUILD',
+        categoryId: 'BUILD',
+        title: `${subject.emoji} ${subject.label}`,
+        children: [{ id: 'mm_seed', kind: 'IDEA', title: 'Add tasks or key notes to grow this branch!', categoryId: 'BUILD' }],
       });
     }
 
-    const colWidth = 248;
+    const colWidth = 258;
     const totalW = branchGroups.length * colWidth;
-    const rootX = Math.max(24, Math.round(totalW / 2 - 122));
-    nodes[0].x = rootX;
+    nodes[0].x = Math.max(24, Math.round(totalW / 2 - 122));
     nodes[0].y = 24;
 
     branchGroups.forEach((grp, gIdx) => {
@@ -672,6 +921,13 @@
   }
 
   function inferSuggestedMinutes(text, timeCue) {
+    if (global.MindfluxCore?.parseDateTimeInput) {
+      const parsed = global.MindfluxCore.parseDateTimeInput(`${text || ''} ${timeCue || ''}`, new Date());
+      if (parsed.ok && parsed.dueAt) {
+        const mins = Math.round((new Date(parsed.dueAt).getTime() - Date.now()) / 60000);
+        if (mins > 0) return Math.max(5, mins);
+      }
+    }
     const lower = text.toLowerCase();
     const clockMatch = (timeCue || lower).match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
     if (clockMatch) {
@@ -696,6 +952,10 @@
   }
 
   function formatLocalDateKey(d) {
+    if (global.MindfluxCore?.toLocalDateKey) {
+      return global.MindfluxCore.toLocalDateKey(d);
+    }
+    if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.trim())) return d.trim();
     const dt = d instanceof Date ? d : new Date(d);
     const y = dt.getFullYear();
     const m = String(dt.getMonth() + 1).padStart(2, '0');
@@ -704,6 +964,10 @@
   }
 
   function inferSuggestedDateKey(text, timeCue) {
+    if (global.MindfluxCore?.parseDateTimeInput) {
+      const parsed = global.MindfluxCore.parseDateTimeInput(`${text || ''} ${timeCue || ''}`, new Date());
+      if (parsed.ok && parsed.dateKey) return parsed.dateKey;
+    }
     const lower = `${text || ''} ${timeCue || ''}`.toLowerCase();
     const now = new Date();
     const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -791,8 +1055,11 @@
         question = `Want to save a clean reminder for "${cleanReminderTitle}"?`;
       }
 
+      const dtParsed = global.MindfluxCore?.parseDateTimeInput
+        ? global.MindfluxCore.parseDateTimeInput(text, new Date())
+        : null;
       const suggestedMinutes = inferSuggestedMinutes(text, timeCue);
-      const suggestedDateKey = inferSuggestedDateKey(text, timeCue);
+      const suggestedDateKey = (dtParsed?.ok && dtParsed.dateKey) ? dtParsed.dateKey : inferSuggestedDateKey(text, timeCue);
 
       prompts.push({
         id: uid('ask'),
@@ -804,6 +1071,8 @@
         originalTitle: cleanReminderTitle,
         suggestedMinutes,
         suggestedDateKey,
+        suggestedDueAt: dtParsed?.ok ? dtParsed.dueAt : null,
+        suggestedRecurrence: dtParsed?.recurrence || null,
         resolved: false,
       });
     }
@@ -880,14 +1149,14 @@
     const keywords = extractKeywords(trimmed, 6);
     const hooks = synthesizeCatchyHooks(rawHooks, actions, keywords, themes);
 
+    const subjectProfile = detectSubjectProfile(trimmed, actions, keywords);
+
     const microSprint = actions[0]
       ? {
           actionId: actions[0].id,
           title: actions[0].title,
           badge: actions[0].badge,
-          reason: actions[0].sprintScore >= 80
-            ? 'Fastest win to break mental logjam right now.'
-            : 'Highest-leverage step to unlock everything else.',
+          reason: `${subjectProfile.emoji} ${subjectProfile.label} focus — ${actions[0].sprintScore >= 80 ? 'Fastest win right now.' : 'Highest-leverage step first.'}`,
         }
       : null;
 
@@ -904,6 +1173,7 @@
       parking,
       themes,
       keywords,
+      subjectProfile,
       microSprint,
       stats: {
         fragments: fragments.length,
@@ -912,7 +1182,10 @@
       },
     };
 
-    result.mindmapNodes = buildMindmap(result);
+    result.flashcards = buildAcademicFlashcards(result, trimmed);
+    result.studySession = estimateStudySession(trimmed, actions, result.flashcards, subjectProfile);
+    result.primaryProjectTitle = derivePrimaryProjectName(trimmed, result);
+    result.mindmapNodes = buildMindmap(result, trimmed);
     result.flowchartSteps = buildFlowchart(result);
     result.checkPrompts = detectTimePlaceThingPrompts(actions);
 
@@ -927,6 +1200,10 @@
     smartEmoji,
     mintSparkBooster,
     inferSuggestedDateKey,
+    detectSubjectProfile,
+    buildAcademicFlashcards,
+    estimateStudySession,
+    derivePrimaryProjectName,
     buildMindmap,
     buildFlowchart,
     polishTitle: stripActionFluff,

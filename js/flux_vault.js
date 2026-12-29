@@ -305,7 +305,7 @@
 
     function openModal(prefillTitle = '') {
       if (prefillTitle && titleInput) titleInput.value = prefillTitle;
-      if (dateInput && !dateInput.value) dateInput.value = new Date().toISOString().slice(0, 10);
+      if (dateInput && !dateInput.value) dateInput.value = global.MindfluxCore?.toLocalDateKey ? global.MindfluxCore.toLocalDateKey(new Date()) : new Date().toISOString().slice(0, 10);
       renderFilters();
       renderItems();
       modal.classList.remove('hidden');
@@ -392,7 +392,7 @@
         category: catSelect?.value || 'MILESTONE',
         skills,
         lesson: lessonInput?.value.trim() || '',
-        completedDate: dateInput?.value || new Date().toISOString().slice(0, 10),
+        completedDate: dateInput?.value || (global.MindfluxCore?.toLocalDateKey ? global.MindfluxCore.toLocalDateKey(new Date()) : new Date().toISOString().slice(0, 10)),
         createdAt: new Date().toISOString(),
         mediaId,
         mediaName,
@@ -403,7 +403,7 @@
 
       stagedMedia = null;
       form.reset();
-      if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
+      if (dateInput) dateInput.value = global.MindfluxCore?.toLocalDateKey ? global.MindfluxCore.toLocalDateKey(new Date()) : new Date().toISOString().slice(0, 10);
       if (mediaNameLabel) mediaNameLabel.textContent = 'Certificate, Photo, Slides, or Video';
 
       if (global.MindfluxAudio) global.MindfluxAudio.playVictory();

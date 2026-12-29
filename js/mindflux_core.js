@@ -198,6 +198,12 @@
   }
 
   function toLocalDateKey(dateInput) {
+    if (typeof dateInput === 'string') {
+      const m = dateInput.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (m && isValidCalendarDate(m[1], m[2], m[3])) {
+        return `${m[1]}-${m[2]}-${m[3]}`;
+      }
+    }
     const dt = dateInput instanceof Date ? dateInput : new Date(dateInput);
     if (Number.isNaN(dt.getTime())) return '';
     return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
@@ -236,11 +242,12 @@
     const raw = String(text || '').trim();
     const lower = raw.toLowerCase();
 
-    // Parse recurrence
+    // Parse recurrence (including specific weekday names like "every Monday")
     let recurrence = null;
+    const everyWeekdayRx = new RegExp(`\\bevery\\s+(?:${WEEKDAYS.map((w) => `${w}|${w.slice(0, 3)}`).join('|')})\\b`, 'i');
     if (/\bevery\s+weekday\b|\bweekdays\b/i.test(lower)) recurrence = 'weekdays';
     else if (/\bevery\s+day\b|\bdaily\b/i.test(lower)) recurrence = 'daily';
-    else if (/\bevery\s+week\b|\bweekly\b/i.test(lower)) recurrence = 'weekly';
+    else if (/\bevery\s+week\b|\bweekly\b/i.test(lower) || everyWeekdayRx.test(lower)) recurrence = 'weekly';
     else if (/\bevery\s+month\b|\bmonthly\b/i.test(lower)) recurrence = 'monthly';
 
     // Parse duration (e.g., "for 45 min", "for 1.5 hours")
@@ -253,7 +260,7 @@
       durationMinutes = Math.max(5, Math.min(720, Number(durMinMatch[1])));
     }
 
-    // Parse explicit ISO date YYYY-MM-DD
+    // Parse explicit ISO date YYYY-MM-DD or numeric MM/DD(/YYYY)
     let targetDateKey = null;
     let dateValid = true;
     const isoMatch = lower.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
@@ -262,6 +269,24 @@
         targetDateKey = `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
       } else {
         dateValid = false;
+      }
+    }
+    if (!targetDateKey && dateValid) {
+      const slashMatch = lower.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+      if (slashMatch) {
+        const mo = Number(slashMatch[1]);
+        const dy = Number(slashMatch[2]);
+        let yr = slashMatch[3] ? Number(slashMatch[3]) : now.getFullYear();
+        if (yr < 100) yr += 2000;
+        if (!slashMatch[3] && isValidCalendarDate(yr, mo, dy)) {
+          const cand = new Date(yr, mo - 1, dy, 23, 59, 59);
+          if (cand.getTime() < now.getTime() - 86400000) yr += 1;
+        }
+        if (isValidCalendarDate(yr, mo, dy)) {
+          targetDateKey = `${yr}-${pad2(mo)}-${pad2(dy)}`;
+        } else {
+          dateValid = false;
+        }
       }
     }
 

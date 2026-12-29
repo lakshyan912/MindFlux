@@ -17,6 +17,11 @@
   }
 
   function dateKeyFromDate(d) {
+    if (global.MindfluxCore?.toLocalDateKey) {
+      const k = global.MindfluxCore.toLocalDateKey(d);
+      if (k) return k;
+    }
+    if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.trim())) return d.trim();
     const dt = d instanceof Date ? d : new Date(d);
     if (Number.isNaN(dt.getTime())) return todayKey();
     const y = dt.getFullYear();
@@ -225,7 +230,10 @@
       const tk = todayKey();
       const weekEnd = addDaysKey(tk, 6);
 
-      const todayOpenCount = all.filter((it) => (it.dateKey || tk) === tk && !it.done).length;
+      const todayOpenCount = all.filter((it) => {
+        const d = it.dateKey || tk;
+        return !it.done && (d === tk || d < tk);
+      }).length;
       const weekOpenCount = all.filter((it) => {
         const d = it.dateKey || tk;
         return d >= tk && d <= weekEnd && !it.done;
@@ -242,7 +250,7 @@
         return d >= tk && d <= weekEnd;
       }).sort((a, b) => Number(a.done) - Number(b.done) || importanceMeta(b.importance).rank - importanceMeta(a.importance).rank || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0) || (a.dateKey || '').localeCompare(b.dateKey || ''));
 
-      const openCount = list.filter((x) => !x.done).length;
+      const openCount = agendaMode === 'today' ? todayOpenCount : weekOpenCount;
       if (agendaTitleEl) {
         agendaTitleEl.textContent = agendaMode === 'today'
           ? `☀️ ${openCount} open for Today`
@@ -271,6 +279,7 @@
               <div class="agenda-task-meta">
                 <span class="agenda-imp-pill" style="background:${imp.bg}; color:${imp.color}; border-color:${imp.color};">${imp.label}</span>
                 ${overdue ? '<span class="agenda-imp-pill" style="background:#FEE2E2; color:#B91C1C; border-color:#B91C1C;">⏰ OVERDUE</span>' : ''}
+                ${it.recurrence ? `<span class="agenda-cat-pill" style="background:#EDE9FE;">🔁 ${escapeHtml(it.recurrence)}</span>` : ''}
                 <span class="agenda-cat-pill" style="border-color:${escapeHtml(it.accentHex)};">${escapeHtml(it.catLabel)}</span>
                 ${it.projectLabel ? `<span class="agenda-cat-pill" style="background:${escapeHtml(it.projectBg || '#ede9fe')};">${escapeHtml(it.projectLabel)}</span>` : ''}
                 <span class="agenda-date-chip">${escapeHtml(formatPrettyDate(it.dateKey))}</span>
@@ -558,6 +567,7 @@
                   <button type="button" class="mini-btn" data-cal-toggle="${escapeHtml(it.kind)}:${escapeHtml(it.id)}" title="Toggle complete">${it.done ? '✓' : '○'}</button>
                   <strong class="hero-day-card-title">${escapeHtml(it.emoji)} ${escapeHtml(it.title)}</strong>
                   <span class="agenda-imp-pill" style="background:${imp.bg}; color:${imp.color}; border-color:${imp.color};">${imp.label}</span>
+                  ${it.recurrence ? `<span class="agenda-cat-pill" style="background:#EDE9FE;">🔁 ${escapeHtml(it.recurrence)}</span>` : ''}
                   ${compactView ? '' : `<span class="agenda-cat-pill" style="border-color:${escapeHtml(it.accentHex)};">${escapeHtml(it.catLabel)}</span>`}
                   ${it.projectLabel ? `<span class="agenda-cat-pill" style="background:${escapeHtml(it.projectBg || '#ede9fe')};">${escapeHtml(it.projectLabel)}</span>` : ''}
                 </div>

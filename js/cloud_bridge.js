@@ -465,6 +465,18 @@
     }
   }
 
+  let localHealthAiPromise = null;
+
+  async function isLocalAiProxyEnabled() {
+    if (!localHealthAiPromise) {
+      localHealthAiPromise = fetch('/api/health', { method: 'GET' })
+        .then((r) => (r.ok ? r.json() : { aiConfigured: false }))
+        .then((d) => Boolean(d && d.aiConfigured))
+        .catch(() => false);
+    }
+    return localHealthAiPromise;
+  }
+
   async function analyzePromptWithAi(rawText, options = {}) {
     const cfg = getCloudConfig();
     const t0 = typeof global.performance?.now === 'function' ? global.performance.now() : Date.now();
@@ -472,7 +484,11 @@
       ? global.MindfluxCore.analyzePromptStructured(rawText, options.nowRef)
       : null;
 
-    const endpoint = cfg.aiProxyUrl || (typeof global.location?.origin === 'string' && /^https?:/i.test(global.location.protocol || '') && !/github\.io$/i.test(global.location.hostname || '') ? '/api/ai/analyze' : '');
+    let endpoint = cfg.aiProxyUrl || (typeof global.location?.origin === 'string' && /^https?:/i.test(global.location.protocol || '') && !/github\.io$/i.test(global.location.hostname || '') ? '/api/ai/analyze' : '');
+    if (endpoint === '/api/ai/analyze' && !cfg.aiProxyUrl) {
+      const enabled = await isLocalAiProxyEnabled();
+      if (!enabled) endpoint = '';
+    }
     if (!endpoint || (typeof global.navigator !== 'undefined' && global.navigator.onLine === false)) {
       const dt = (typeof global.performance?.now === 'function' ? global.performance.now() : Date.now()) - t0;
       global.MindfluxTelemetry?.recordAi?.(false, endpoint ? 'Offline network — local semantic engine' : 'Offline semantic engine active');
