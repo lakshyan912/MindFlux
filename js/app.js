@@ -1229,32 +1229,64 @@
     state.currentWorkingProjectId = targetProjectId;
     if (el.playgroundProjectSelect) el.playgroundProjectSelect.value = targetProjectId;
 
-    // Extract multi-intent reminders with typo tolerance & exact time from MindfluxCore
+    const currentProjectActions = Array.isArray(synthesized.actions) ? synthesized.actions : [];
+    const autoLinkedReminderActionIds = new Set();
+    currentProjectActions.forEach((a) => {
+      a.taskId = a.taskId || Engine.uid('task');
+      if (pickedDateKey) a.scheduledDate = pickedDateKey;
+      a.projectId = targetProjectId;
+      a.updatedAt = Date.now();
+    });
+
+    // Extract multi-intent reminders & link them to matching synthesized tasks via a single taskId
     if (structured && Array.isArray(structured.reminders)) {
+      const tokenSet = (str) => new Set(normKey(str).split(/\s+/).filter((w) => w.length >= 3));
       structured.reminders.forEach((r) => {
-        if (r.dueAt) {
-          addReminderRecord({
-            emoji: '⏰',
-            title: r.title,
-            note: '',
-            dueAt: new Date(r.dueAt),
-            recurrence: r.recurrence || null,
+        if (!r.dueAt) return;
+        const rTokens = tokenSet(r.title);
+        let matchedAct = currentProjectActions.find((a) => !a.linkedReminderId && normKey(a.title) === normKey(r.title));
+        if (!matchedAct && rTokens.size > 0) {
+          let bestScore = 0;
+          currentProjectActions.forEach((a) => {
+            if (a.linkedReminderId) return;
+            const aTokens = tokenSet(`${a.title} ${a.raw || ''}`);
+            let overlap = 0;
+            rTokens.forEach((t) => { if (aTokens.has(t)) overlap += 1; });
+            const ratio = overlap / Math.max(1, Math.min(rTokens.size, aTokens.size));
+            if (overlap >= 1 && ratio >= 0.5 && ratio > bestScore) {
+              bestScore = ratio;
+              matchedAct = a;
+            }
           });
         }
-      });
-    }
-
-    if (Array.isArray(synthesized.actions)) {
-      synthesized.actions.forEach((a) => {
-        if (pickedDateKey) a.scheduledDate = pickedDateKey;
-        a.projectId = targetProjectId;
-        a.updatedAt = Date.now();
+        const canonicalTaskId = matchedAct?.taskId || Engine.uid('task');
+        const remTitle = matchedAct?.title || r.title;
+        const remDateKey = window.MindfluxCore?.toLocalDateKey ? window.MindfluxCore.toLocalDateKey(r.dueAt) : '';
+        if (matchedAct && remDateKey && !pickedDateKey) {
+          matchedAct.scheduledDate = remDateKey;
+        }
+        const remRes = addReminderRecord({
+          emoji: '⏰',
+          title: remTitle,
+          note: '',
+          dueAt: new Date(r.dueAt),
+          recurrence: r.recurrence || matchedAct?.recurrence || null,
+          durationMinutes: matchedAct?.durationMinutes || r.durationMinutes || 30,
+          taskId: canonicalTaskId,
+          linkedActionId: matchedAct?.id || null,
+          projectId: targetProjectId,
+        });
+        if (matchedAct) {
+          matchedAct.taskId = canonicalTaskId;
+          if (remRes?.reminder?.id) matchedAct.linkedReminderId = remRes.reminder.id;
+          autoLinkedReminderActionIds.add(matchedAct.id);
+        }
       });
     }
 
     // Merge incomplete actions from other projects so they remain accessible across switches
     const otherProjActions = prevIncompleteActions.filter((a) => a.projectId !== targetProjectId);
-    synthesized.actions = [...(synthesized.actions || []), ...otherProjActions];
+    synthesized.actions = [...currentProjectActions, ...otherProjActions];
 
     targetProject.diagramSnapshot = buildDiagramSnapshot(synthesized);
     targetProject.status = 'in_progress';
@@ -1274,8 +1306,13 @@
     state.activeTheme = 'ALL';
     state.deskPositions = {};
 
-    if (synthesized.studySession?.recommendedMinutes && !state.timer.running) {
-      state.timer.duration = synthesized.studySession.recommendedMinutes * 60;
+    const firstTimedAct = currentProjectActions.find((a) => a.durationMinutes > 0);
+    if (!state.timer.running) {
+      if (firstTimedAct) {
+        state.timer.duration = firstTimedAct.durationMinutes * 60;
+      } else if (synthesized.studySession?.recommendedMinutes) {
+        state.timer.duration = synthesized.studySession.recommendedMinutes * 60;
+      }
     }
     resetTimer();
     let createdStickyId = null;
@@ -1294,14 +1331,20 @@
         createdStickyId = existingSticky.id;
         if (pickedDateKey && !existingSticky.scheduledDate) existingSticky.scheduledDate = pickedDateKey;
         if (topAct) {
+          const sharedTid = topAct.taskId || existingSticky.taskId || Engine.uid('task');
+          topAct.taskId = sharedTid;
+          existingSticky.taskId = sharedTid;
           topAct.linkedStickyId = existingSticky.id;
           existingSticky.linkedActionId = topAct.id;
         }
         existingSticky.updatedAt = Date.now();
       } else {
+        const sharedTid = (topAct && topAct.taskId) || Engine.uid('task');
+        if (topAct) topAct.taskId = sharedTid;
         createdStickyId = Engine.uid('desk');
         state.stickies.unshift({
           id: createdStickyId,
+          taskId: sharedTid,
           emoji: isPriority ? '🔥' : Engine.smartEmoji(title, catId),
           categoryId: catId,
           text: title,
@@ -1310,7 +1353,7 @@
           importance: isPriority ? 'high' : 'low',
           isPriority,
           isBigNote: isPriority,
-          scheduledDate: pickedDateKey || undefined,
+          scheduledDate: pickedDateKey || topAct?.scheduledDate || undefined,
           projectId: targetProjectId,
           linkedActionId: topAct ? topAct.id : undefined,
           done: false,
@@ -1331,32 +1374,37 @@
       }).catch(() => {});
     }
 
-    const createdActionIds = (state.result.actions || []).map((a) => a.id);
+    const createdActionIds = currentProjectActions.map((a) => a.id);
     if (!Array.isArray(state.result.checkPrompts)) state.result.checkPrompts = [];
     state.result.checkPrompts.forEach((p) => {
       p.stickyId = createdStickyId;
       p.createdActionIds = createdActionIds;
       if (pickedDateKey && !p.suggestedDateKey) p.suggestedDateKey = pickedDateKey;
+      if (p.actionId && autoLinkedReminderActionIds.has(p.actionId)) {
+        p.resolved = true;
+      }
     });
 
-    if (!pickedDateKey && !state.result.checkPrompts.length) {
-      const topAct = state.result.actions[0];
-      const fallbackTitle = ((topAct && topAct.title) || text.split('\n')[0] || 'New Idea').trim().slice(0, 72);
-      const todayStr = getLocalTodayKey();
-      const inferredDate = Engine.inferSuggestedDateKey ? Engine.inferSuggestedDateKey(text) : todayStr;
-      state.result.checkPrompts.push({
-        id: Engine.uid('ask'),
-        actionId: topAct?.id || null,
-        stickyId: createdStickyId,
-        createdActionIds,
-        emoji: '🗓️',
-        kindLabel: 'PICK CALENDAR DATE',
-        question: `What date should I put "${fallbackTitle}" on your Calendar?`,
-        originalTitle: fallbackTitle,
-        suggestedMinutes: 60,
-        suggestedDateKey: inferredDate,
-        resolved: false,
-      });
+    if (!pickedDateKey && !state.result.checkPrompts.some((p) => !p.resolved)) {
+      const topAct = currentProjectActions.find((a) => !autoLinkedReminderActionIds.has(a.id));
+      if (topAct) {
+        const fallbackTitle = (topAct.title || 'New Idea').trim().slice(0, 72);
+        const todayStr = getLocalTodayKey();
+        const inferredDate = Engine.inferSuggestedDateKey ? Engine.inferSuggestedDateKey(text) : todayStr;
+        state.result.checkPrompts.push({
+          id: Engine.uid('ask'),
+          actionId: topAct.id,
+          stickyId: createdStickyId,
+          createdActionIds,
+          emoji: '🗓️',
+          kindLabel: 'PICK CALENDAR DATE',
+          question: `What date should I put "${fallbackTitle}" on your Calendar?`,
+          originalTitle: fallbackTitle,
+          suggestedMinutes: 60,
+          suggestedDateKey: inferredDate,
+          resolved: false,
+        });
+      }
     }
 
     if (pickedDateKey && calendarApi && typeof calendarApi.selectDate === 'function') {
@@ -1584,26 +1632,94 @@
     missionFadeTimers.set(actionId, tid);
   }
 
+  function spawnNextRecurringReminder(rem) {
+    if (!rem || !rem.recurrence || !window.MindfluxCore?.computeNextRecurrence) return null;
+    const nextIso = window.MindfluxCore.computeNextRecurrence(rem.dueAt, rem.recurrence);
+    if (!nextIso) return null;
+    const nextKey = window.MindfluxCore.toLocalDateKey(nextIso);
+    const alreadyExists = state.reminders.some((x) => {
+      if (x.done || x.title.trim().toLowerCase() !== rem.title.trim().toLowerCase()) return false;
+      return window.MindfluxCore.toLocalDateKey(x.dueAt) === nextKey;
+    });
+    if (alreadyExists) return null;
+    const nextRem = {
+      id: Engine.uid('rem'),
+      taskId: Engine.uid('task'),
+      emoji: rem.emoji || '🔁',
+      title: rem.title,
+      note: rem.note || '',
+      dueAt: nextIso,
+      recurrence: rem.recurrence,
+      durationMinutes: rem.durationMinutes || 30,
+      parentReminderId: rem.id,
+      projectId: rem.projectId || undefined,
+      notifiedAt: null,
+      done: false,
+      updatedAt: Date.now(),
+    };
+    state.reminders.unshift(nextRem);
+    showToast(`🔁 Next "${rem.title}" scheduled for ${formatExactDateTime(nextIso)}!`);
+    return nextRem;
+  }
+
+  function syncTaskGroupCompletion(sourceRec, nextDone) {
+    const now = Date.now();
+    const tid = sourceRec?.taskId || '';
+    const linkedActions = (state.result && Array.isArray(state.result.actions)) ? state.result.actions : [];
+    const matchedActions = linkedActions.filter((a) => (tid && a.taskId === tid)
+      || a.id === sourceRec?.id
+      || a.id === sourceRec?.linkedActionId
+      || a.linkedStickyId === sourceRec?.id
+      || a.linkedReminderId === sourceRec?.id);
+    const matchedStickies = (state.stickies || []).filter((s) => (tid && s.taskId === tid)
+      || s.id === sourceRec?.id
+      || s.id === sourceRec?.linkedStickyId
+      || s.linkedActionId === sourceRec?.id);
+    const matchedRems = (state.reminders || []).filter((r) => (tid && r.taskId === tid)
+      || r.id === sourceRec?.id
+      || r.id === sourceRec?.linkedReminderId
+      || r.linkedActionId === sourceRec?.id);
+
+    matchedActions.forEach((a) => {
+      a.done = nextDone;
+      a.updatedAt = now;
+      if (nextDone) {
+        a.completedAt = now;
+        a.archived = false;
+        scheduleMissionFade(a.id);
+      } else {
+        if (missionFadeTimers.has(a.id)) {
+          clearTimeout(missionFadeTimers.get(a.id));
+          missionFadeTimers.delete(a.id);
+        }
+        a.completedAt = null;
+        a.archived = false;
+      }
+    });
+    matchedStickies.forEach((s) => {
+      s.done = nextDone;
+      s.completedAt = nextDone ? now : null;
+      s.updatedAt = now;
+    });
+    matchedRems.forEach((r) => {
+      r.done = nextDone;
+      r.updatedAt = now;
+      if (nextDone) spawnNextRecurringReminder(r);
+    });
+    return { matchedActions, matchedStickies, matchedRems };
+  }
+
   function toggleActionDone(actionId) {
     if (!state.result) return;
     const item = state.result.actions.find((a) => a.id === actionId);
     if (!item) return;
-    item.done = !item.done;
-    item.updatedAt = Date.now();
+    const nextDone = !item.done;
+    const { matchedActions } = syncTaskGroupCompletion(item, nextDone);
 
-    if (item.done) {
-      item.completedAt = Date.now();
-      item.archived = false;
-      if (item.linkedStickyId) {
-        const linkedS = state.stickies.find((s) => s.id === item.linkedStickyId);
-        if (linkedS) {
-          linkedS.done = true;
-          linkedS.completedAt = item.completedAt;
-          linkedS.updatedAt = item.updatedAt;
-        }
-      }
-      const earned = !item.xpAwarded && awardXpOnce(`mission_done:${item.id}`, 15, `Mission: ${item.title}`);
-      if (earned) item.xpAwarded = true;
+    if (nextDone) {
+      const xpKey = item.taskId ? `task_done:${item.taskId}` : `mission_done:${item.id}`;
+      const earned = !item.xpAwarded && awardXpOnce(xpKey, 15, `Mission: ${item.title}`);
+      if (earned) matchedActions.forEach((a) => { a.xpAwarded = true; });
       recordActivity('mission_done', item.title);
       AudioFX.playPop();
       triggerXpPop();
@@ -1615,22 +1731,7 @@
       } else {
         showToast(earned ? '✅ Mission Complete! +15 XP!' : '✅ Mission Complete!');
       }
-      scheduleMissionFade(actionId);
     } else {
-      if (missionFadeTimers.has(actionId)) {
-        clearTimeout(missionFadeTimers.get(actionId));
-        missionFadeTimers.delete(actionId);
-      }
-      item.completedAt = null;
-      item.archived = false;
-      if (item.linkedStickyId) {
-        const linkedS = state.stickies.find((s) => s.id === item.linkedStickyId);
-        if (linkedS) {
-          linkedS.done = false;
-          linkedS.completedAt = null;
-          linkedS.updatedAt = item.updatedAt;
-        }
-      }
       AudioFX.playClick();
     }
 
@@ -1641,6 +1742,7 @@
           actionId: nextOpen.id,
           title: nextOpen.title,
           badge: nextOpen.badge,
+          durationMinutes: nextOpen.durationMinutes || undefined,
           reason: 'Next open step queued automatically!',
         };
       }
@@ -1654,15 +1756,23 @@
     const item = state.result.actions.find((a) => a.id === actionId);
     if (!item) return;
     AudioFX.playStamp();
+    if (item.durationMinutes && item.durationMinutes > 0) {
+      state.timer.duration = item.durationMinutes * 60;
+      resetTimer();
+    }
     state.result.microSprint = {
       actionId: item.id,
       title: item.title,
       badge: item.badge,
-      reason: 'Pinned by you as #1 focus right now.',
+      durationMinutes: item.durationMinutes || undefined,
+      reason: item.durationMinutes
+        ? `⏱️ ${item.durationMinutes}-minute timed mission ready in Sprint Timer!`
+        : 'Pinned by you as #1 focus right now.',
     };
     saveState();
     renderAll();
-    showToast('⚡ Pinned to Micro-Sprint!');
+    document.getElementById('sprintSection')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    showToast(item.durationMinutes ? `⏱️ Loaded ${item.durationMinutes}m sprint: ${item.title}` : '⚡ Pinned to Micro-Sprint!');
   }
 
   function deleteStickyById(stickyId) {
@@ -1672,9 +1782,13 @@
       window.MindfluxTrash.add('sticky', st);
       state.trash = window.MindfluxTrash.list();
     }
+    const tid = st.taskId || '';
     state.stickies = state.stickies.filter((s) => s.id !== stickyId);
-    if (st.linkedActionId && state.result?.actions) {
-      state.result.actions = state.result.actions.filter((a) => a.id !== st.linkedActionId);
+    if (state.result?.actions) {
+      state.result.actions = state.result.actions.filter((a) => a.id !== st.linkedActionId && (!tid || a.taskId !== tid));
+    }
+    if (tid) {
+      state.reminders = state.reminders.filter((r) => r.taskId !== tid && r.linkedActionId !== st.linkedActionId);
     }
     return true;
   }
@@ -1698,32 +1812,16 @@
   function toggleStickyDone(stickyId) {
     const item = state.stickies.find((s) => s.id === stickyId);
     if (!item) return null;
-    item.done = !item.done;
-    item.updatedAt = Date.now();
-    item.completedAt = item.done ? item.updatedAt : null;
-    if (item.linkedActionId && state.result && Array.isArray(state.result.actions)) {
-      const linkedAct = state.result.actions.find((a) => a.id === item.linkedActionId);
-      if (linkedAct) {
-        linkedAct.done = item.done;
-        linkedAct.completedAt = item.done ? item.completedAt : null;
-        linkedAct.updatedAt = item.updatedAt;
-        if (!item.done) {
-          if (missionFadeTimers.has(linkedAct.id)) {
-            clearTimeout(missionFadeTimers.get(linkedAct.id));
-            missionFadeTimers.delete(linkedAct.id);
-          }
-          linkedAct.archived = false;
-        }
-        if (item.done && !linkedAct.xpAwarded) {
-          if (awardXpOnce(`mission_done:${linkedAct.id}`, 15, `Mission: ${linkedAct.title}`)) {
-            linkedAct.xpAwarded = true;
-          }
-        }
-      }
-    }
-    if (item.done) {
-      if (!item.xpAwarded && awardXpOnce(`sticky_done:${item.id}`, 4, item.text || 'Note')) {
+    const nextDone = !item.done;
+    const { matchedActions } = syncTaskGroupCompletion(item, nextDone);
+    if (nextDone) {
+      const linkedAct = matchedActions[0];
+      const xpKey = item.taskId ? `task_done:${item.taskId}` : (linkedAct ? `mission_done:${linkedAct.id}` : `sticky_done:${item.id}`);
+      const pts = linkedAct ? 15 : 4;
+      const earned = !item.xpAwarded && (!linkedAct || !linkedAct.xpAwarded) && awardXpOnce(xpKey, pts, item.text || 'Note');
+      if (earned) {
         item.xpAwarded = true;
+        matchedActions.forEach((a) => { a.xpAwarded = true; });
       }
       recordActivity('desk_done', item.text || 'Note');
       if ((item.isBigNote || item.isPriority) && vaultApi && item.text) {
@@ -1741,9 +1839,9 @@
       window.MindfluxTrash.add('mission', target);
       state.trash = window.MindfluxTrash.list();
     }
-    if (target?.linkedStickyId) {
-      state.stickies = state.stickies.filter((s) => s.id !== target.linkedStickyId);
-    }
+    const tid = target?.taskId || '';
+    state.stickies = state.stickies.filter((s) => s.id !== target?.linkedStickyId && (!tid || s.taskId !== tid));
+    state.reminders = state.reminders.filter((r) => r.id !== target?.linkedReminderId && r.linkedActionId !== actionId && (!tid || r.taskId !== tid));
     state.result.actions = state.result.actions.filter((a) => a.id !== actionId);
     saveState();
     renderAll();
@@ -1913,11 +2011,13 @@
     const baseAction = (mini.actions && mini.actions[0]) || { tone: 'lime', badge: 'MISSION', sprintScore: 85 };
     const stickyId = Engine.uid('desk');
     const actionId = Engine.uid('act');
+    const sharedTaskId = Engine.uid('task');
     const emoji = isHigh ? '🔥' : Engine.smartEmoji(cleanTitle, cat);
 
     const actionObj = {
       ...baseAction,
       id: actionId,
+      taskId: sharedTaskId,
       title: cleanTitle,
       theme: { id: cat, label: getCategoryLabel(cat) },
       emoji,
@@ -1941,6 +2041,7 @@
 
     const stickyObj = {
       id: stickyId,
+      taskId: sharedTaskId,
       linkedActionId: actionId,
       emoji,
       categoryId: cat,
@@ -2324,7 +2425,7 @@
                 ${isLong ? `<button type="button" class="mini-btn" data-expand-text="act:${a.id}">${isTextOpen ? '▴ LESS' : '⤢ EXPAND'}</button>` : ''}
                 <button type="button" class="mini-btn" data-action="expand" data-id="${a.id}">🌿 ${a.branches?.length ? 'HIDE' : 'STEPS'}</button>
                 <button type="button" class="mini-btn" data-action="edit" data-id="${a.id}">✏️</button>
-                <button type="button" class="mini-btn" data-action="sprint" data-id="${a.id}">⚡ SPRINT</button>
+                <button type="button" class="mini-btn" data-action="sprint" data-id="${a.id}">${a.durationMinutes ? `⏱️ ${a.durationMinutes}m SPRINT` : '⚡ SPRINT'}</button>
                 <button type="button" class="mini-btn" data-action="copy" data-id="${a.id}">COPY</button>
               </div>
               <button type="button" class="mini-btn" data-action="delete" data-id="${a.id}">✕</button>
@@ -3473,21 +3574,24 @@
     showToast(`😴 Snoozed "${rem.title}" until ${formatExactDateTime(rem.dueAt)}`);
   }
 
-  function addReminderRecord({ emoji = '⏰', title, note = '', dueAt, recurrence = null, durationMinutes = 30 }) {
+  function addReminderRecord({ emoji = '⏰', title, note = '', dueAt, recurrence = null, durationMinutes = 30, taskId = null, linkedActionId = null, projectId = '' }) {
     const cleanTitle = String(title || '').trim();
     if (!cleanTitle) return { added: false, duplicate: false };
     const dueDate = dueAt instanceof Date ? dueAt : new Date(dueAt || Date.now() + 3600000);
     const dueIso = dueDate.toISOString();
     const dueDateKey = window.MindfluxCore?.toLocalDateKey ? window.MindfluxCore.toLocalDateKey(dueDate) : getLocalTodayKey();
     const normTitle = cleanTitle.toLowerCase();
-    const duplicate = state.reminders.some((r) => {
+    const duplicate = state.reminders.find((r) => {
       if (r.done || r.title.trim().toLowerCase() !== normTitle) return false;
       const rKey = window.MindfluxCore?.toLocalDateKey ? window.MindfluxCore.toLocalDateKey(r.dueAt) : '';
       return !recurrence || rKey === dueDateKey;
     });
-    if (duplicate) return { added: false, duplicate: true };
+    if (duplicate) return { added: false, duplicate: true, reminder: duplicate };
     const rem = {
       id: Engine.uid('rem'),
+      taskId: taskId || Engine.uid('task'),
+      linkedActionId: linkedActionId || undefined,
+      projectId: projectId || undefined,
       emoji,
       title: cleanTitle,
       note: String(note || '').trim(),
@@ -3561,19 +3665,28 @@
 
     applyPromptDateToTargets(promptObj, finalDateKey);
 
-    if (note) {
-      const act = state.result?.actions.find((a) => a.id === promptObj.actionId);
-      if (act) act.title = `${act.title} (${note})`;
+    const linkedAct = promptObj.actionId ? state.result?.actions.find((a) => a.id === promptObj.actionId) : null;
+    if (note && linkedAct) {
+      linkedAct.title = `${linkedAct.title} (${note})`;
     }
+    const sharedTaskId = linkedAct?.taskId || Engine.uid('task');
+    if (linkedAct && !linkedAct.taskId) linkedAct.taskId = sharedTaskId;
 
     const rec = chosenRecurrence !== undefined ? (chosenRecurrence || null) : (promptObj.suggestedRecurrence || null);
-    addReminderRecord({
+    const addRes = addReminderRecord({
       emoji: promptObj.emoji || '⏰',
       title: promptObj.originalTitle,
       note,
       dueAt: targetDate,
       recurrence: rec,
+      durationMinutes: linkedAct?.durationMinutes || 30,
+      taskId: sharedTaskId,
+      linkedActionId: linkedAct?.id || null,
+      projectId: linkedAct?.projectId || '',
     });
+    if (linkedAct && addRes?.reminder?.id) {
+      linkedAct.linkedReminderId = addRes.reminder.id;
+    }
 
     promptObj.resolved = true;
     awardXpOnce(`ask_rem_${promptObj.id}`, 5, `Scheduled: ${promptObj.originalTitle}`);
@@ -3759,36 +3872,18 @@
     const baseId = String(remId || '').includes('__rec_') ? String(remId).split('__rec_')[0] : remId;
     const rem = state.reminders.find((r) => r.id === baseId);
     if (!rem) return null;
-    rem.done = !rem.done;
-    rem.updatedAt = Date.now();
-    if (rem.done) {
+    const nextDone = !rem.done;
+    const { matchedActions } = syncTaskGroupCompletion(rem, nextDone);
+    if (nextDone) {
       AudioFX.playPop();
-      awardXpOnce(`rem_done:${rem.id}`, 10, `Reminder done: ${rem.title}`);
-      recordActivity('reminder_done', rem.title);
-      if (rem.recurrence && window.MindfluxCore?.computeNextRecurrence) {
-        const nextIso = window.MindfluxCore.computeNextRecurrence(rem.dueAt, rem.recurrence);
-        const nextKey = window.MindfluxCore.toLocalDateKey(nextIso);
-        const alreadyExists = state.reminders.some((x) => {
-          if (x.done || x.title.trim().toLowerCase() !== rem.title.trim().toLowerCase()) return false;
-          return window.MindfluxCore.toLocalDateKey(x.dueAt) === nextKey;
-        });
-        if (nextIso && !alreadyExists) {
-          state.reminders.unshift({
-            id: Engine.uid('rem'),
-            emoji: rem.emoji || '🔁',
-            title: rem.title,
-            note: rem.note || '',
-            dueAt: nextIso,
-            recurrence: rem.recurrence,
-            durationMinutes: rem.durationMinutes || 30,
-            parentReminderId: rem.id,
-            notifiedAt: null,
-            done: false,
-            updatedAt: Date.now(),
-          });
-          showToast(`🔁 Next "${rem.title}" scheduled for ${formatExactDateTime(nextIso)}!`);
-        }
+      const linkedAct = matchedActions[0];
+      const xpKey = rem.taskId ? `task_done:${rem.taskId}` : `rem_done:${rem.id}`;
+      const earned = !rem.xpAwarded && awardXpOnce(xpKey, 10, `Reminder done: ${rem.title}`);
+      if (earned) {
+        rem.xpAwarded = true;
+        if (linkedAct) linkedAct.xpAwarded = true;
       }
+      recordActivity('reminder_done', rem.title);
     } else {
       AudioFX.playUncheck();
     }
@@ -3903,6 +3998,12 @@
         if (rem && window.MindfluxTrash) {
           window.MindfluxTrash.add('reminder', rem);
           state.trash = window.MindfluxTrash.list();
+        }
+        if (rem?.taskId && state.result?.actions) {
+          state.result.actions = state.result.actions.filter((a) => a.taskId !== rem.taskId && a.id !== rem.linkedActionId);
+        }
+        if (rem?.taskId) {
+          state.stickies = state.stickies.filter((s) => s.taskId !== rem.taskId && s.linkedActionId !== rem.linkedActionId);
         }
         state.reminders = state.reminders.filter((r) => r.id !== btn.dataset.remDel);
         saveState();
@@ -5813,19 +5914,51 @@
         const out = [];
         const activeActions = (state.result && state.result.actions) || [];
         const activeActionIds = new Set(activeActions.map((a) => a.id));
+        const remById = new Map((state.reminders || []).map((r) => [r.id, r]));
+        const taskItemMap = new Map();
         const projLabelFor = (pid) => {
           const p = getProjectById(pid);
           return p ? `${p.emoji || '📁'} ${p.name}` : '';
         };
         const projOk = (pid) => state.activeProjectId === 'ALL' || pid === state.activeProjectId;
 
+        activeActions.forEach((a) => {
+          if ((a.archived && !a.done) || !projOk(a.projectId)) return;
+          const cat = a.theme?.id || 'BUILD';
+          const imp = a.importance || (a.sprintScore >= 85 ? 'high' : 'medium');
+          const linkedRem = a.linkedReminderId ? remById.get(a.linkedReminderId) : null;
+          const durLabel = a.durationMinutes ? `⏱️ ${a.durationMinutes}m` : '';
+          const recLabel = linkedRem?.recurrence || a.recurrence || '';
+          const itemObj = {
+            id: a.id,
+            taskId: a.taskId || '',
+            kind: 'mission',
+            title: a.title,
+            categoryId: cat,
+            catLabel: [getCategoryLabel(cat).split(' ')[0], durLabel].filter(Boolean).join(' • '),
+            bgHex: getCategoryColor(cat),
+            accentHex: getCategoryAccent(cat),
+            importance: imp,
+            dateKey: a.scheduledDate || tk,
+            projectId: a.projectId || '',
+            projectLabel: projLabelFor(a.projectId),
+            recurrence: recLabel,
+            emoji: linkedRem ? '⏰' : (a.emoji || '⚡'),
+            done: Boolean(a.done),
+          };
+          out.push(itemObj);
+          if (a.taskId) taskItemMap.set(a.taskId, itemObj);
+        });
+
         state.stickies.forEach((s) => {
           if (s.linkedActionId && activeActionIds.has(s.linkedActionId)) return;
+          if (s.taskId && taskItemMap.has(s.taskId)) return;
           if (!projOk(s.projectId)) return;
           const cat = s.categoryId || 'IDEA';
           const imp = (s.isBigNote || s.isPriority) ? 'high' : (s.importance || 'low');
-          out.push({
+          const itemObj = {
             id: s.id,
+            taskId: s.taskId || '',
             kind: (s.isBigNote || s.isPriority) ? 'big' : 'sticky',
             title: s.text || 'Untitled Sticky',
             categoryId: cat,
@@ -5838,28 +5971,11 @@
             projectLabel: projLabelFor(s.projectId),
             emoji: s.emoji || (s.isBigNote ? '🔥' : '📌'),
             done: Boolean(s.done),
-          });
+          };
+          out.push(itemObj);
+          if (s.taskId && !taskItemMap.has(s.taskId)) taskItemMap.set(s.taskId, itemObj);
         });
-        activeActions.forEach((a) => {
-          if ((a.archived && !a.done) || !projOk(a.projectId)) return;
-          const cat = a.theme?.id || 'BUILD';
-          const imp = a.importance || (a.sprintScore >= 85 ? 'high' : 'medium');
-          out.push({
-            id: a.id,
-            kind: 'mission',
-            title: a.title,
-            categoryId: cat,
-            catLabel: getCategoryLabel(cat).split(' ')[0],
-            bgHex: getCategoryColor(cat),
-            accentHex: getCategoryAccent(cat),
-            importance: imp,
-            dateKey: a.scheduledDate || tk,
-            projectId: a.projectId || '',
-            projectLabel: projLabelFor(a.projectId),
-            emoji: a.emoji || '⚡',
-            done: Boolean(a.done),
-          });
-        });
+
         if (state.activeProjectId === 'ALL') {
           const seenRemKeys = new Set();
           (state.reminders || []).forEach((r) => {
@@ -5867,20 +5983,31 @@
               ? (window.MindfluxCalendar ? window.MindfluxCalendar.dateKeyFromDate(r.dueAt) : getLocalTodayKey())
               : tk;
             seenRemKeys.add(`${normKey(r.title)}:${dKey}`);
-            out.push({
-              id: r.id,
-              kind: 'reminder',
-              title: r.title,
-              categoryId: 'BUILD',
-              catLabel: r.recurrence ? `🔁 ${r.recurrence}` : 'Reminder',
-              bgHex: '#FEF08A',
-              accentHex: '#CA8A04',
-              importance: 'high',
-              dateKey: dKey,
-              recurrence: r.recurrence || '',
-              emoji: r.emoji || '⏰',
-              done: Boolean(r.done),
-            });
+            const existingTaskItem = (r.taskId && taskItemMap.get(r.taskId))
+              || (r.linkedActionId ? out.find((x) => x.kind === 'mission' && x.id === r.linkedActionId) : null);
+            if (existingTaskItem) {
+              if (r.recurrence && !existingTaskItem.recurrence) existingTaskItem.recurrence = r.recurrence;
+              if (r.done) existingTaskItem.done = true;
+              existingTaskItem.emoji = '⏰';
+            } else {
+              const remItem = {
+                id: r.id,
+                taskId: r.taskId || '',
+                kind: 'reminder',
+                title: r.title,
+                categoryId: 'BUILD',
+                catLabel: r.recurrence ? `🔁 ${r.recurrence}` : 'Reminder',
+                bgHex: '#FEF08A',
+                accentHex: '#CA8A04',
+                importance: 'high',
+                dateKey: dKey,
+                recurrence: r.recurrence || '',
+                emoji: r.emoji || '⏰',
+                done: Boolean(r.done),
+              };
+              out.push(remItem);
+              if (r.taskId) taskItemMap.set(r.taskId, remItem);
+            }
             if (!r.done && r.recurrence && window.MindfluxCore?.computeNextRecurrence) {
               let cursorIso = r.dueAt;
               for (let occ = 0; occ < 4; occ += 1) {
@@ -5893,6 +6020,7 @@
                   out.push({
                     id: `${r.id}__rec_${projKey}`,
                     sourceId: r.id,
+                    taskId: r.taskId || '',
                     isProjected: true,
                     kind: 'reminder',
                     title: r.title,
@@ -5914,9 +6042,14 @@
         }
         const uniqueOut = [];
         const seenItemIds = new Set();
+        const seenTaskIds = new Set();
         out.forEach((item) => {
           const uniq = `${item.kind}:${item.id}`;
           if (seenItemIds.has(uniq)) return;
+          if (!item.isProjected && item.taskId) {
+            if (seenTaskIds.has(item.taskId)) return;
+            seenTaskIds.add(item.taskId);
+          }
           seenItemIds.add(uniq);
           uniqueOut.push(item);
         });
@@ -5992,37 +6125,60 @@
         }
       },
       setItemSchedule(kind, id, dateKey, importance) {
-        if (kind === 'mission') {
-          const a = state.result?.actions?.find((x) => x.id === id);
-          if (a) {
-            if (dateKey) a.scheduledDate = dateKey;
-            if (importance) a.importance = importance;
-            a.updatedAt = Date.now();
-            if (a.linkedStickyId) {
-              const s = state.stickies.find((st) => st.id === a.linkedStickyId);
-              if (s) {
+        const now = Date.now();
+        const moveRemDate = (rem, dk) => {
+          if (!rem || !dk) return;
+          const old = rem.dueAt ? new Date(rem.dueAt) : null;
+          const hh = old && !Number.isNaN(old.getTime()) ? old.getHours() : 12;
+          const mm = old && !Number.isNaN(old.getTime()) ? old.getMinutes() : 0;
+          const [y, m, d] = dk.split('-').map(Number);
+          const moved = new Date(y, (m || 1) - 1, d || 1, hh, mm, 0, 0);
+          if (!Number.isNaN(moved.getTime())) rem.dueAt = moved.toISOString();
+          rem.notifiedAt = null;
+          rem.updatedAt = now;
+        };
+        const syncByTaskId = (taskId, linkedActionId, linkedStickyId, linkedRemId) => {
+          if (taskId) {
+            (state.result?.actions || []).forEach((a) => {
+              if (a.taskId === taskId || a.id === linkedActionId) {
+                if (dateKey) a.scheduledDate = dateKey;
+                if (importance) a.importance = importance;
+                a.updatedAt = now;
+              }
+            });
+            (state.stickies || []).forEach((s) => {
+              if (s.taskId === taskId || s.id === linkedStickyId || (linkedActionId && s.linkedActionId === linkedActionId)) {
                 if (dateKey) s.scheduledDate = dateKey;
                 if (importance) {
                   s.importance = importance;
                   s.isBigNote = importance === 'high';
                   s.isPriority = importance === 'high';
                 }
-                s.updatedAt = a.updatedAt;
+                s.updatedAt = now;
               }
-            }
+            });
+            (state.reminders || []).forEach((r) => {
+              if (r.taskId === taskId || r.id === linkedRemId || (linkedActionId && r.linkedActionId === linkedActionId)) {
+                if (dateKey) moveRemDate(r, dateKey);
+              }
+            });
+          }
+        };
+
+        if (kind === 'mission') {
+          const a = state.result?.actions?.find((x) => x.id === id);
+          if (a) {
+            if (dateKey) a.scheduledDate = dateKey;
+            if (importance) a.importance = importance;
+            a.updatedAt = now;
+            syncByTaskId(a.taskId, a.id, a.linkedStickyId, a.linkedReminderId);
           }
         } else if (kind === 'reminder') {
           const baseId = String(id || '').includes('__rec_') ? String(id).split('__rec_')[0] : id;
           const r = state.reminders.find((x) => x.id === baseId);
-          if (r && dateKey) {
-            const old = r.dueAt ? new Date(r.dueAt) : null;
-            const hh = old && !Number.isNaN(old.getTime()) ? old.getHours() : 12;
-            const mm = old && !Number.isNaN(old.getTime()) ? old.getMinutes() : 0;
-            const [y, m, d] = dateKey.split('-').map(Number);
-            const moved = new Date(y, (m || 1) - 1, d || 1, hh, mm, 0, 0);
-            if (!Number.isNaN(moved.getTime())) r.dueAt = moved.toISOString();
-            r.notifiedAt = null;
-            r.updatedAt = Date.now();
+          if (r) {
+            if (dateKey) moveRemDate(r, dateKey);
+            syncByTaskId(r.taskId, r.linkedActionId, null, r.id);
           }
         } else {
           const s = state.stickies.find((x) => x.id === id);
@@ -6033,15 +6189,8 @@
               s.isBigNote = importance === 'high';
               s.isPriority = importance === 'high';
             }
-            s.updatedAt = Date.now();
-            if (s.linkedActionId && state.result?.actions) {
-              const a = state.result.actions.find((act) => act.id === s.linkedActionId);
-              if (a) {
-                if (dateKey) a.scheduledDate = dateKey;
-                if (importance) a.importance = importance;
-                a.updatedAt = s.updatedAt;
-              }
-            }
+            s.updatedAt = now;
+            syncByTaskId(s.taskId, s.linkedActionId, s.id, null);
           }
         }
         saveState();

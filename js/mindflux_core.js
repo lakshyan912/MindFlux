@@ -129,46 +129,212 @@
   }
 
   /**
-   * Reconciles completion status & scheduled dates between linked actions and stickies
-   * so Mega Board, Calendar, My Schedule, and Reminders share a single source of truth.
+   * Canonical cleaner removing dates, times, recurrences, durations & edge punctuation
+   * from task, reminder, and project titles without breaking normal content words.
+   */
+  function cleanTaskTitle(text, opts = {}) {
+    let out = sanitizeText(String(text || ''), 300)
+      .replace(/[•▪◦‣]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!out) return '';
+
+    // Common student typos before regex cleaning
+    const typos = [
+      [/\btommorow\b|\btommorrow\b|\btomrw\b/gi, 'tomorrow'],
+      [/\bremidner\b|\bremainder\b|\bremnder\b/gi, 'reminder'],
+      [/\bbiolgy\b/gi, 'biology'],
+      [/\bchemstry\b/gi, 'chemistry'],
+      [/\bmathmatics\b/gi, 'mathematics'],
+      [/\bmicro-?organims?\b|\bmicrorganisms?\b/gi, 'microorganisms'],
+    ];
+    for (const [rx, rep] of typos) out = out.replace(rx, rep);
+
+    // Strip reminder / scheduling lead-ins
+    const leadIns = [
+      /^(?:ok|okay|hey|please|plz|so|also|then|next)[,\s]+/i,
+      /^(?:make|create|add|set|put|schedule|plan|book)\s+(?:a\s+|an\s+)?reminder\s*(?:for|about|to|of|:)?\s*/i,
+      /^(?:remind\s+me)\s*(?:to|about|for|that|:)?\s*/i,
+      /^(?:add\s+(?:a\s+)?(?:sticky(?:\s+note)?|note|task|mission)|schedule(?:\s+(?:a|an))?|plan(?:\s+(?:a|an))?)\s*[:\-]?\s*/i,
+      /^(?:i\s+)?(?:really\s+)?(?:need\s+to|have\s+to|gotta|got\s+to|must|should|want\s+to|wanna|am\s+going\s+to|going\s+to)\s+/i,
+      /^(?:don'?t\s+forget\s+to|remember\s+to|make\s+sure\s+to|try\s+to)\s+/i,
+    ];
+    let stripped = true;
+    while (stripped) {
+      stripped = false;
+      for (const rx of leadIns) {
+        const next = out.replace(rx, '').trim();
+        if (next !== out && next.length >= 2) {
+          out = next;
+          stripped = true;
+        }
+      }
+    }
+
+    // Remove explicit durations ("for 30 minutes", "30 min of", "1.5 hours", "45m block")
+    out = out
+      .replace(/\b(?:for\s+)?\d+(?:\.\d+)?\s*(?:hours?|hrs?|minutes?|mins?)\s*(?:of|on|about|session|sprint|block)?\b/gi, ' ')
+      .replace(/\b(?:for\s+)?\d{1,3}(?:h|hr|m)\b(?=\s+(?:studying|reviewing|practicing|study|session|block|sprint|of|on|about)\b|$)/gi, ' ')
+      .replace(/\b(?:a\s+)?(?:quick\s+|short\s+|long\s+|deep\s+)?study\s+session\s*(?:for|on|about|of)?\b/gi, (m, offset, str) => {
+        // Turn "Microorganisms study session" into "Study microorganisms"
+        return opts.asProject ? ' ' : ' ';
+      });
+
+    // Remove explicit ISO, slash, named dates, weekdays, recurrences & clock times
+    const monthNames = MONTHS.map((m) => `${m}|${m.slice(0, 3)}`).join('|');
+    const dayNames = WEEKDAYS.map((w) => `${w}|${w.slice(0, 3)}`).join('|');
+    const temporalPatterns = [
+      /\b\d{4}-\d{2}-\d{2}\b/gi,
+      /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/gi,
+      new RegExp(`\\b(?:on\\s+|by\\s+|for\\s+|until\\s+|before\\s+)?(?:${monthNames})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?\\b`, 'gi'),
+      new RegExp(`\\b(?:every\\s+(?:other\\s+)?|each\\s+)?(?:${dayNames})s?(?:\\s+(?:morning|afternoon|evening|night))?\\b`, 'gi'),
+      /\b(?:every\s+(?:day|weekday|weekdays|week|month|morning|evening|night)|weekdays|daily|weekly|monthly)\b/gi,
+      /\b(?:day\s+after\s+tomorrow|tommorow|tomorrow|today|tonight|this\s+(?:morning|afternoon|evening|weekend)|next\s+(?:week|month|weekend))\b/gi,
+      /\b(?:by|at|around|until|before|@)\s+\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)?\b/gi,
+      /\b\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\b/gi,
+      /\b(?:at\s+|around\s+|by\s+|until\s+)?(?:noon|midnight)\b/gi,
+      /\bin\s+\d{1,3}\s*(?:days?|hours?|hrs?|minutes?|mins?)\b/gi,
+    ];
+    for (const rx of temporalPatterns) {
+      out = out.replace(rx, ' ');
+    }
+
+    // Trim dangling edge prepositions, connectors, and extra punctuation
+    out = out
+      .replace(/[.,;:!?–—]+$/g, '')
+      .replace(/^[.,;:!?–—\-]+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    let edgeChanged = true;
+    while (edgeChanged) {
+      edgeChanged = false;
+      const next = out
+        .replace(/^(?:on|at|by|for|around|until|from|of|and|to)\s+/i, '')
+        .replace(/\s+(?:on|at|by|for|around|until|before|after|of|and|with|in|the)$/i, '')
+        .replace(/^[.,;:!?–—\-"']+|[.,;:!?–—\-"']+$/g, '')
+        .trim();
+      if (next !== out) {
+        out = next;
+        edgeChanged = true;
+      }
+    }
+
+    // Convert gerund study lead-ins ("Studying microorganisms" -> "Study microorganisms") when used as task
+    if (opts.asAction) {
+      out = out
+        .replace(/^studying\b/i, 'Study')
+        .replace(/^reviewing\b/i, 'Review')
+        .replace(/^practicing\b/i, 'Practice')
+        .replace(/^reading\b/i, 'Read')
+        .replace(/^writing\b/i, 'Write')
+        .replace(/^solving\b/i, 'Solve')
+        .replace(/^completing\b/i, 'Complete')
+        .replace(/^finishing\b/i, 'Finish')
+        .replace(/^preparing\b/i, 'Prepare');
+    }
+
+    if (!out) return '';
+    return out.charAt(0).toUpperCase() + out.slice(1);
+  }
+
+  /**
+   * Reconciles completion status, shared canonical taskId & scheduled dates
+   * between linked actions, stickies, and reminders so Mega Board, Calendar,
+   * My Schedule, and Reminders share a single source of truth.
    */
   function reconcileLinkedRecords(stateObj) {
     if (!stateObj || typeof stateObj !== 'object') return 0;
     const actions = stateObj.result && Array.isArray(stateObj.result.actions) ? stateObj.result.actions : [];
     const stickies = Array.isArray(stateObj.stickies) ? stateObj.stickies : [];
+    const reminders = Array.isArray(stateObj.reminders) ? stateObj.reminders : [];
     const actionMap = new Map(actions.map((a) => [a.id, a]));
     const stickyMap = new Map(stickies.map((s) => [s.id, s]));
+    const remMap = new Map(reminders.map((r) => [r.id, r]));
     let synced = 0;
 
+    // 1. Backfill canonical taskId across explicit linkedStickyId / linkedReminderId pairs
     for (const act of actions) {
-      if (!act.linkedStickyId) continue;
-      const st = stickyMap.get(act.linkedStickyId);
-      if (!st) continue;
-      const aTs = Number(act.updatedAt) || Number(act.completedAt) || 0;
-      const sTs = Number(st.updatedAt) || Number(st.completedAt) || 0;
-      if (Boolean(act.done) !== Boolean(st.done)) {
-        const winner = aTs >= sTs ? act : st;
-        act.done = Boolean(winner.done);
-        st.done = Boolean(winner.done);
-        const now = Math.max(aTs, sTs, Date.now());
-        act.updatedAt = now;
-        st.updatedAt = now;
-        synced += 1;
+      if (!act.taskId && (act.linkedStickyId || act.linkedReminderId)) {
+        act.taskId = `task_${act.id}`;
       }
-      if (act.scheduledDate && !st.scheduledDate) {
-        st.scheduledDate = act.scheduledDate;
-        synced += 1;
-      } else if (st.scheduledDate && !act.scheduledDate) {
-        act.scheduledDate = st.scheduledDate;
-        synced += 1;
+      if (act.linkedStickyId) {
+        const st = stickyMap.get(act.linkedStickyId);
+        if (st) {
+          if (!st.linkedActionId) st.linkedActionId = act.id;
+          if (act.taskId && !st.taskId) st.taskId = act.taskId;
+        }
+      }
+      if (act.linkedReminderId) {
+        const rem = remMap.get(act.linkedReminderId);
+        if (rem) {
+          if (!rem.linkedActionId) rem.linkedActionId = act.id;
+          if (act.taskId && !rem.taskId) rem.taskId = act.taskId;
+        }
       }
     }
 
     for (const st of stickies) {
       if (!st.linkedActionId) continue;
       const act = actionMap.get(st.linkedActionId);
-      if (!act) continue;
-      if (!act.linkedStickyId) act.linkedStickyId = st.id;
+      if (act) {
+        if (!act.linkedStickyId) act.linkedStickyId = st.id;
+        if (!act.taskId) act.taskId = st.taskId || `task_${act.id}`;
+        if (!st.taskId) st.taskId = act.taskId;
+      }
+    }
+
+    for (const rem of reminders) {
+      if (!rem.linkedActionId) continue;
+      const act = actionMap.get(rem.linkedActionId);
+      if (act) {
+        if (!act.linkedReminderId) act.linkedReminderId = rem.id;
+        if (!act.taskId) act.taskId = rem.taskId || `task_${act.id}`;
+        if (!rem.taskId) rem.taskId = act.taskId;
+      }
+    }
+
+    // 2. Sync status & date across every taskId group (Action + Sticky + Reminder)
+    const groups = new Map();
+    const pushToGroup = (tid, kind, rec) => {
+      if (!tid) return;
+      if (!groups.has(tid)) groups.set(tid, []);
+      groups.get(tid).push({ kind, rec });
+    };
+    actions.forEach((a) => pushToGroup(a.taskId, 'action', a));
+    stickies.forEach((s) => pushToGroup(s.taskId, 'sticky', s));
+    reminders.forEach((r) => pushToGroup(r.taskId, 'reminder', r));
+
+    for (const entries of groups.values()) {
+      if (entries.length < 2) continue;
+      let latestRec = entries[0].rec;
+      let latestTs = Number(latestRec.updatedAt) || Number(latestRec.completedAt) || 0;
+      for (let i = 1; i < entries.length; i += 1) {
+        const ts = Number(entries[i].rec.updatedAt) || Number(entries[i].rec.completedAt) || 0;
+        if (ts > latestTs) {
+          latestTs = ts;
+          latestRec = entries[i].rec;
+        }
+      }
+      const targetDone = Boolean(latestRec.done);
+      const syncNow = Math.max(latestTs, Date.now());
+      let sharedDate = '';
+      for (const { kind, rec } of entries) {
+        const d = kind === 'reminder' ? (rec.dueAt ? toLocalDateKey(rec.dueAt) : '') : (rec.scheduledDate || '');
+        if (d) { sharedDate = d; break; }
+      }
+      for (const { kind, rec } of entries) {
+        if (Boolean(rec.done) !== targetDone) {
+          rec.done = targetDone;
+          rec.completedAt = targetDone ? (latestRec.completedAt || syncNow) : null;
+          rec.updatedAt = syncNow;
+          synced += 1;
+        }
+        if (kind !== 'reminder' && sharedDate && !rec.scheduledDate) {
+          rec.scheduledDate = sharedDate;
+          synced += 1;
+        }
+      }
     }
 
     return synced;
@@ -250,14 +416,17 @@
     else if (/\bevery\s+week\b|\bweekly\b/i.test(lower) || everyWeekdayRx.test(lower)) recurrence = 'weekly';
     else if (/\bevery\s+month\b|\bmonthly\b/i.test(lower)) recurrence = 'monthly';
 
-    // Parse duration (e.g., "for 45 min", "for 1.5 hours")
+    // Parse duration (e.g., "for 45 min", "for 1.5 hours", "30 minutes studying")
     let durationMinutes = 30;
+    let hasExplicitDuration = false;
     const durMinMatch = lower.match(/\b(?:for\s+)?(\d{1,3})\s*(?:m|min|mins|minute|minutes)\b/);
     const durHrMatch = lower.match(/\b(?:for\s+)?(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\b/);
     if (durHrMatch) {
       durationMinutes = Math.max(5, Math.min(720, Math.round(Number(durHrMatch[1]) * 60)));
+      hasExplicitDuration = true;
     } else if (durMinMatch) {
       durationMinutes = Math.max(5, Math.min(720, Number(durMinMatch[1])));
+      hasExplicitDuration = true;
     }
 
     // Parse explicit ISO date YYYY-MM-DD or numeric MM/DD(/YYYY)
@@ -368,7 +537,16 @@
     }
 
     if (!dateValid) {
-      return { ok: false, reason: 'invalid_date', dateKey: null, dueAt: null, hasTime: false, recurrence, durationMinutes };
+      return {
+        ok: false,
+        reason: 'invalid_date',
+        dateKey: null,
+        dueAt: null,
+        hasTime: false,
+        recurrence,
+        durationMinutes,
+        hasExplicitDuration,
+      };
     }
 
     let dueAt = null;
@@ -394,6 +572,7 @@
       hasTime,
       recurrence,
       durationMinutes,
+      hasExplicitDuration,
       timezone: (typeof Intl !== 'undefined' && Intl.DateTimeFormat)
         ? Intl.DateTimeFormat().resolvedOptions().timeZone
         : 'UTC',
@@ -680,7 +859,7 @@
     const segments = [];
     const seen = new Set();
     for (const line of normalized.split(/\n+/)) {
-      const parts = line.split(/(?<=[.!?])\s+|;\s+|\s+\band\s+(?=(?:also\s+|then\s+)?(?:remind|schedule|add|pin|make|buy|finish|study|clean|feed|email|call|text|write|build|practice|pack|do|read|prep|pay|play|switch)\b)/i);
+      const parts = line.split(/(?<=[.!?])\s+|;\s+|(?:\s*,\s*|\s+\band\s+)(?=(?:also\s+|then\s+)?(?:remind|schedule|add|pin|make|buy|finish|study|studying|clean|feed|email|call|text|write|build|practice|practicing|pack|do|read|reading|prep|prepare|pay|play|switch|review|reviewing|solve|solving|\d{1,3}\s*(?:mins?|minutes?|hrs?|hours?)\b))/i);
       for (const p of parts) {
         const clean = p.replace(/^\s*(?:also|then|and|plus)\s+/i, '').trim();
         const key = clean.toLowerCase();
@@ -716,11 +895,7 @@
       if (isSound) intents.add('sound');
       if (isQuestion) intents.add('question');
 
-      const cleanedTitle = clause
-        .replace(/^(?:please\s+)?(?:remind\s+me\s+(?:to\s+)?|add\s+(?:a\s+)?reminder\s*(?:to|for)?\s*|add\s+(?:a\s+)?sticky(?:\s+note)?\s*[:\-]?\s*)/i, '')
-        .replace(/\s*\bat\s+\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)?\b/i, '')
-        .trim() || clause;
-      const title = cleanedTitle.charAt(0).toUpperCase() + cleanedTitle.slice(1);
+      const title = cleanTaskTitle(clause, { asAction: true }) || sanitizeText(clause, 120);
       const category = inferCategory(clause);
       const importance = /\b(urgent|asap|exam|test|quiz|due|deadline|important|tonight|today|must)\b/i.test(clause)
         ? 'high'
@@ -733,6 +908,8 @@
           title,
           dueAt: dtInfo.dueAt,
           recurrence: dtInfo.recurrence,
+          durationMinutes: dtInfo.durationMinutes,
+          hasExplicitDuration: dtInfo.hasExplicitDuration,
         });
       }
       if (isNote) {
@@ -747,8 +924,10 @@
           category,
           importance,
           dueAt: dtInfo.dueAt,
+          dateKey: dtInfo.dateKey,
           recurrence: dtInfo.recurrence,
           durationMinutes: dtInfo.durationMinutes,
+          hasExplicitDuration: dtInfo.hasExplicitDuration,
         });
       }
     }
@@ -1087,6 +1266,7 @@
     sanitizeUrl,
     safeJsonParse,
     generateId,
+    cleanTaskTitle,
     ensureId,
     dedupeById,
     ensureCollectionIds,

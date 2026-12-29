@@ -122,14 +122,17 @@
       label: 'School & Study',
       color: 'ice',
       words: [
-        'homework', 'math', 'mathematics', 'algebra', 'geometry', 'calculus', 'fractions',
-        'science', 'biology', 'photosynthesis', 'chlorophyll', 'cell', 'chemistry', 'atom',
-        'molecule', 'reaction', 'physics', 'gravity', 'circuit', 'history', 'civilization',
-        'essay', 'thesis', 'literature', 'grammar', 'vocabulary', 'spanish', 'french',
-        'reading', 'spelling', 'project', 'quiz', 'test', 'exam', 'midterm', 'final',
-        'book', 'report', 'study', 'slides', 'class', 'school', 'volcano', 'solar system',
-        'planet', 'robot', 'coding', 'python', 'algorithm', 'lab', 'experiment', 'research',
-        'build', 'finish',
+        'homework', 'math', 'mathematics', 'algebra', 'geometry', 'calculus', 'trigonometry',
+        'fractions', 'science', 'biology', 'microorganism', 'microorganisms', 'microbe',
+        'bacteria', 'virus', 'fungi', 'protozoa', 'photosynthesis', 'chlorophyll', 'cell',
+        'mitochondria', 'osmosis', 'enzyme', 'dna', 'chemistry', 'atom', 'molecule',
+        'reaction', 'covalent', 'ionic', 'stoichiometry', 'acid', 'base', 'problems',
+        'physics', 'gravity', 'circuit', 'thermodynamics', 'tectonics', 'history', 'civilization', 'revolution', 'essay',
+        'thesis', 'literature', 'grammar', 'vocabulary', 'spanish', 'french', 'reading',
+        'spelling', 'project', 'quiz', 'test', 'exam', 'midterm', 'final', 'report',
+        'study', 'studying', 'slides', 'class', 'school', 'volcano', 'solar system',
+        'planet', 'robot', 'coding', 'python', 'algorithm', 'recursion', 'lab',
+        'experiment', 'research', 'build', 'finish',
       ],
     },
     {
@@ -178,8 +181,11 @@
     'message', 'reply', 'write', 'draft', 'build', 'make', 'create', 'sketch',
     'design', 'test', 'check', 'update', 'clean', 'buy', 'book', 'order',
     'record', 'trim', 'edit', 'back up', 'backup', 'reschedule', 'finish',
-    'publish', 'post', 'launch', 'ask', 'review', 'prep', 'organize', 'pick',
-    'pay', 'upload', 'refactor', 'add', 'remove', 'install', 'setup', 'set up',
+    'publish', 'post', 'launch', 'ask', 'review', 'prep', 'prepare', 'organize',
+    'pick', 'pay', 'upload', 'refactor', 'add', 'remove', 'install', 'setup',
+    'set up', 'study', 'practice', 'read', 'solve', 'complete', 'attend',
+    'memorize', 'outline', 'submit', 'research', 'learn', 'pack', 'feed',
+    'work', 'visit', 'bring', 'take', 'walk', 'run', 'go',
   ];
 
   const QUICK_WIN_VERBS = new Set([
@@ -199,8 +205,23 @@
     'when', 'where', 'who', 'not', 'no', 'yes', 'ok', 'okay', 'ugh', 'oh',
     'man', 'before', 'after', 'until', 'every', 'never', 'always', 'still',
     'yet', 'maybe', 'feels', 'feel', 'like', 'keep', 'get', 'getting',
-    'remember', 'forget', 'tomorrow', 'tonight', 'today', 'morning', 'night',
-    'later', 'first', 'second', 'already', 'around', 'pretty', 'super', 'little',
+    'remember', 'forget', 'tomorrow', 'tommorow', 'tonight', 'today', 'morning',
+    'afternoon', 'evening', 'night', 'later', 'first', 'second', 'already',
+    'around', 'pretty', 'super', 'little', 'next', 'weekend', 'weekdays', 'weekday',
+    'daily', 'weekly', 'monthly', 'monday', 'tuesday', 'wednesday', 'thursday',
+    'friday', 'saturday', 'sunday', 'january', 'february', 'march', 'april',
+    'june', 'july', 'august', 'september', 'october', 'november', 'december',
+    'minute', 'minutes', 'min', 'mins', 'hour', 'hours', 'hr', 'hrs',
+    'second', 'seconds', 'week', 'weeks', 'month', 'months', 'year', 'years',
+    'day', 'days', 'session', 'sessions', 'studio', 'block', 'sprint', 'timed',
+    'study', 'studying', 'studied', 'learn', 'learning', 'review', 'reviewing',
+    'practice', 'practicing', 'finish', 'finishing', 'start', 'starting',
+    'complete', 'completing', 'prepare', 'preparing', 'work', 'working',
+    'read', 'reading', 'solve', 'solving', 'write', 'writing', 'attend',
+    'attending', 'meeting', 'appointment', 'remind', 'reminder', 'schedule',
+    'scheduled', 'project', 'task', 'mission', 'note', 'notes', 'homework',
+    'assignment', 'quiz', 'test', 'exam', 'midterm', 'final', 'focus', 'class',
+    'chapter', 'pages', 'problems', 'questions', 'section', 'topic', 'unit',
   ]);
 
   function uid(prefix) {
@@ -227,7 +248,7 @@
 
       for (const part of sentenceParts) {
         const pivots = part
-          .split(/\s+(?:and also|oh and|also gotta|also need to|plus|and then|then also)\s+|,\s+(?=(?:also|then|remind|make|set|add|go|buy|finish|study|read|write|call|email|text|clean|pack|feed|bring)\b)/i)
+          .split(/\s+(?:and also|oh and|also gotta|also need to|plus|and then|then also)\s+|,\s*(?=(?:also|then|remind|make|set|add|go|buy|finish|study|studying|review|reviewing|practice|practicing|read|reading|write|writing|solve|solving|complete|completing|prepare|call|email|text|clean|pack|feed|bring|\d+(?:\.\d+)?\s*(?:mins?|minutes?|hrs?|hours?)\b))/i)
           .map((s) => s.trim())
           .filter(Boolean);
 
@@ -250,13 +271,14 @@
   function splitPairedActions(text) {
     const out = [];
     let rest = text.trim();
-    const pairRx = /^(.{10,}?)(?:,\s*|\s+)and\s+(?:to\s+)?([a-z]+\s+.{4,})$/i;
+    const pairRx = /^(.{8,}?)(?:,\s*|\s+)and\s+(?:to\s+)?((?:\d+(?:\.\d+)?\s*(?:mins?|minutes?|hrs?|hours?)\b|[a-z]+\s+).{3,})$/i;
     for (let i = 0; i < 4; i += 1) {
       const match = rest.match(pairRx);
       if (!match) break;
       const secondPart = match[2].trim();
       const secondFirstWord = secondPart.split(/\s+/)[0].toLowerCase();
-      if (!ACTION_VERBS.includes(secondFirstWord) && !/^(?:remind|remember|go|study|practice|prepare|pack|pick|bring)\b/i.test(secondPart)) {
+      const isDurationStart = /^\d+(?:\.\d+)?\s*(?:mins?|minutes?|hrs?|hours?)\b/i.test(secondPart);
+      if (!isDurationStart && !ACTION_VERBS.includes(secondFirstWord) && !/^(?:remind|remember|go|study|studying|practice|practicing|prepare|pack|pick|bring|review|reviewing|read|reading|solve|solving|attend|complete|completing)\b/i.test(secondPart)) {
         break;
       }
       out.push(match[1].trim());
@@ -300,6 +322,10 @@
   }
 
   function stripActionFluff(text) {
+    if (global.MindfluxCore?.cleanTaskTitle) {
+      const cleaned = global.MindfluxCore.cleanTaskTitle(text, { asAction: true });
+      if (cleaned) return makeActionableVerbTitle(cleaned, text);
+    }
     let out = cleanGrammarAndCase(text);
     const prefixes = [
       /^(?:ok|okay|ugh|oh|wait|hey|man|so|please|plz)[,\s]+/i,
@@ -320,11 +346,70 @@
         }
       }
     }
-    return cleanGrammarAndCase(out) || cleanGrammarAndCase(text);
+    out = out
+      .replace(/\b(?:for\s+)?\d+(?:\.\d+)?\s*(?:hours?|hrs?|minutes?|mins?)\s*(?:of|on|about|session)?\b/gi, ' ')
+      .replace(/\b(?:day after tomorrow|tommorow|tomorrow|today|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|daily|weekly|monthly|weekdays)\b/gi, ' ')
+      .replace(/\b(?:at|by|around|@)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b/gi, ' ')
+      .replace(/[.,;:!?–—]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return makeActionableVerbTitle(cleanGrammarAndCase(out) || cleanGrammarAndCase(text), text);
+  }
+
+  function makeActionableVerbTitle(cleaned, raw) {
+    const t = String(cleaned || '').trim().replace(/[.,;:!?]+$/g, '').trim();
+    if (!t) return '';
+    // Fix gerunds ("Studying microorganisms" -> "Study microorganisms")
+    const gerundFixed = t
+      .replace(/^studying\b/i, 'Study')
+      .replace(/^reviewing\b/i, 'Review')
+      .replace(/^practicing\b/i, 'Practice')
+      .replace(/^reading\b/i, 'Read')
+      .replace(/^writing\b/i, 'Write')
+      .replace(/^solving\b/i, 'Solve')
+      .replace(/^completing\b/i, 'Complete')
+      .replace(/^finishing\b/i, 'Finish')
+      .replace(/^preparing\b/i, 'Prepare');
+    const firstWord = gerundFixed.split(/\s+/)[0].toLowerCase();
+    const startsWithTwoWordVerb = /^(?:set\s+up|back\s+up|turn\s+in|work\s+on|pick\s+up|go\s+to)\b/i.test(gerundFixed);
+    if (ACTION_VERBS.includes(firstWord) || startsWithTwoWordVerb) {
+      return gerundFixed.charAt(0).toUpperCase() + gerundFixed.slice(1);
+    }
+    const lower = `${gerundFixed} ${raw || ''}`.toLowerCase();
+    if (/\b(?:practice|rehearsal|appointment|dentist|doctor|clinic|meeting|class|tutoring|club|game|match|lesson|training|session)\b/.test(lower)) {
+      if (/\bstudy\s+session\b/i.test(lower)) {
+        const core = gerundFixed.replace(/\bstudy\s+session\b/gi, '').replace(/\s+/g, ' ').trim();
+        return core ? `Study ${core.charAt(0).toLowerCase() + core.slice(1)}` : 'Complete study session';
+      }
+      return `Attend ${gerundFixed.charAt(0).toLowerCase() + gerundFixed.slice(1)}`;
+    }
+    if (/\b(?:flashcards?|notes?|chapter|slides?|vocab|vocabulary|summary|concept|concepts)\b/.test(lower)) {
+      return `Review ${gerundFixed.charAt(0).toLowerCase() + gerundFixed.slice(1)}`;
+    }
+    if (/\b(?:homework|assignment|worksheet|lab|report|essay|project|problem|problems|exercises?)\b/.test(lower)) {
+      return `Complete ${gerundFixed.charAt(0).toLowerCase() + gerundFixed.slice(1)}`;
+    }
+    if (/\b(?:exam|quiz|test|midterm|final)\b/.test(lower) || /\b(?:study|study\s+session)\b/i.test(raw || '')) {
+      return `Study ${gerundFixed.charAt(0).toLowerCase() + gerundFixed.slice(1)}`;
+    }
+    return `Work on ${gerundFixed.charAt(0).toLowerCase() + gerundFixed.slice(1)}`;
+  }
+
+  function extractDurationMinutes(text) {
+    if (global.MindfluxCore?.parseDateTimeInput) {
+      const p = global.MindfluxCore.parseDateTimeInput(text, new Date());
+      if (p?.hasExplicitDuration && p.durationMinutes) return p.durationMinutes;
+    }
+    const lower = String(text || '').toLowerCase();
+    const hr = lower.match(/\b(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)\b/);
+    if (hr) return Math.max(5, Math.min(720, Math.round(Number(hr[1]) * 60)));
+    const min = lower.match(/\b(\d{1,3})\s*(?:m|min|mins|minute|minutes)\b/);
+    if (min) return Math.max(5, Math.min(720, Number(min[1])));
+    return null;
   }
 
   function detectTheme(text) {
-    const lower = text.toLowerCase();
+    const lower = String(text || '').toLowerCase();
     let bestTheme = { id: 'IDEA', label: 'Wildcard', color: 'frost' };
     let bestHits = 0;
 
@@ -346,52 +431,71 @@
     const lower = raw.toLowerCase();
     const cleaned = raw.trim();
 
-    const hasQuestion = /\?$/.test(cleaned) || /^(?:should i|what if|why does|why do|how do|can we|could we|is it)/i.test(lower);
-    const hasHookCue = /^(?:hook|idea|angle|headline|pitch|hot take|thesis)\s*:/i.test(lower)
-      || /\b(?:what if|nobody wants|nobody talks|everyone hates|instead of|stop\s+[a-z]+ing)\b/i.test(lower)
-      || (/why\s+does/i.test(lower) && cleaned.length > 20);
+    const hasQuestion = /\?$/.test(cleaned) || /^(?:should i|what if|why does|why do|how do|can we|could we|is it|define|explain)/i.test(lower);
+    const hasExplicitHookPrefix = /^(?:hook|idea|angle|headline|pitch|hot take|thesis)\s*:/i.test(lower);
     const hasBlockerOrDoubt = /\b(?:not sure|unsure|maybe|someday|blocked on|stuck on|drowning|scattered|worried|feeling)\b/i.test(lower);
 
     const colonListMatch = cleaned.match(/^([a-z\s]{3,20}):\s*(.+)$/i);
     if (colonListMatch && !/^(?:hook|idea|angle|headline|pitch|note)\b/i.test(colonListMatch[1])) {
-      return { kind: 'action', score: 3, raw: cleaned };
+      return { kind: 'action', score: 4, raw: cleaned };
     }
+
+    const dtParsed = global.MindfluxCore?.parseDateTimeInput
+      ? global.MindfluxCore.parseDateTimeInput(cleaned, new Date())
+      : null;
+    const hasDuration = Boolean(extractDurationMinutes(cleaned));
+    const hasScheduleCue = Boolean(dtParsed?.dateKey || dtParsed?.hasTime || dtParsed?.recurrence)
+      || /\b(?:today|tonight|tomorrow|tommorow|noon|midnight|before|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekday|weekend|\d{1,2}(?::\d{2})?\s?(?:am|pm)|morning|afternoon|evening)\b/i.test(lower);
+    const hasActivityCue = /\b(?:study|studying|practice|practicing|review|reviewing|read|reading|solve|solving|write|writing|attend|complete|completing|remind|reminder|session|appointment|meeting|rehearsal|tutoring|class|homework|assignment|quiz|test|exam|midterm|final|lab|report|project|worksheet|flashcards?|club|lesson|presentation)\b/i.test(lower);
 
     let actionScore = 0;
-    const actionScoreHints = /\b(?:remind|reminder|need to|have to|gotta|got to|must|remember to|don'?t forget|make sure|ping|email|call|text|fix|ship|book|buy|clean|record|message|reply|test|update|sketch|finish|study|practice)\b/i;
-    if (actionScoreHints.test(lower)) {
-      actionScore += 3;
-    }
-    if (/\b(?:today|tonight|tomorrow|noon|before|friday|saturday|sunday|thursday|5pm|morning|5 minutes)\b/i.test(lower)) {
-      actionScore += 2;
-    }
-    const firstWord = stripActionFluff(cleaned).split(/\s+/)[0].toLowerCase();
+    const actionScoreHints = /\b(?:remind|reminder|need to|have to|gotta|got to|must|remember to|don'?t forget|make sure|ping|email|call|text|fix|ship|book|buy|clean|record|message|reply|test|update|sketch|finish|study|practice|review|prepare|submit|turn in|pack|feed|walk)\b/i;
+    if (actionScoreHints.test(lower)) actionScore += 3;
+    if (hasDuration) actionScore += 3;
+    if (hasScheduleCue) actionScore += 3;
+    if (hasActivityCue) actionScore += 2;
+    const firstWord = cleaned.replace(/^[^a-z]+/i, '').split(/\s+/)[0]?.toLowerCase() || '';
     if (ACTION_VERBS.includes(firstWord)) actionScore += 2;
 
-    if (hasHookCue && actionScore < 3) return { kind: 'hook', score: 4, raw: cleaned };
+    const isDeclarativeFact = !hasDuration && !hasScheduleCue && actionScore === 0
+      && (/^[A-Za-z0-9_()\s]{1,28}\s*=\s*[^=]{2,48}$/.test(cleaned)
+        || /\b(?:is|are|means|refers to|includes?|consists? of|contains?|absorbs?|releases?|converts?|produces?|transfers?|causes?|forms?|catalyzes?|regulates?)\b/i.test(lower));
+
+    if (hasExplicitHookPrefix && actionScore < 3) return { kind: 'hook', score: 4, raw: cleaned };
     if (hasBlockerOrDoubt && actionScore <= 2) return { kind: 'parking', score: 3, raw: cleaned };
     if (hasQuestion && actionScore <= 1) return { kind: 'parking', score: 2, raw: cleaned };
+    if (isDeclarativeFact) return { kind: 'fact', score: 3, raw: cleaned };
     if (actionScore >= 2) return { kind: 'action', score: actionScore, raw: cleaned };
     if (hasQuestion || cleaned.endsWith('?')) return { kind: 'parking', score: 2, raw: cleaned };
-    return { kind: 'hook', score: 2, raw: cleaned };
+    // Non-question fragments with actionable or project nouns become concrete tasks, not fluff hooks
+    if (cleaned.split(/\s+/).length >= 2) return { kind: 'action', score: 2, raw: cleaned };
+    return { kind: 'hook', score: 1, raw: cleaned };
   }
 
-  function scoreActionEffort(title, raw) {
+  function scoreActionEffort(title, raw, durationMinutes) {
     const lower = `${title} ${raw}`.toLowerCase();
     const firstWord = title.split(/\s+/)[0].toLowerCase();
 
-    const urgent = /\b(?:today|tonight|noon|before|asap|now|5pm|8pm|!!|test|quiz|homework)\b/.test(lower);
+    if (durationMinutes && durationMinutes > 0) {
+      return {
+        badge: `⏱️ ${durationMinutes}M TIMED`,
+        sprintScore: durationMinutes <= 20 ? 94 : 88,
+        tone: durationMinutes >= 30 ? 'cobalt' : 'lime',
+      };
+    }
+
+    const urgent = /\b(?:today|tonight|noon|before|asap|now|5pm|8pm|!!|test|quiz|homework|due|deadline)\b/.test(lower);
     const isQuick = QUICK_WIN_VERBS.has(firstWord)
       || /\b(?:5\s*min|quick|feed|pack|clean|ask|buy|tidy)\b/.test(lower)
-      || title.split(/\s+/).length <= 5;
+      || title.split(/\s+/).length <= 4;
 
     if (urgent && isQuick) return { badge: '⚡ SUPER FAST • MUST DO', sprintScore: 98, tone: 'coral' };
     if (urgent) return { badge: '🔥 DO TODAY', sprintScore: 90, tone: 'coral' };
     if (isQuick) return { badge: '🌟 QUICK WIN <5M', sprintScore: 84, tone: 'lime' };
-    if (/\b(?:build|sketch|draw|paint|read|write|practice|study|finish|project)\b/.test(lower)) {
-      return { badge: '🎯 FOCUS QUEST', sprintScore: 70, tone: 'cobalt' };
+    if (/\b(?:build|sketch|draw|paint|read|write|practice|study|finish|project|review|solve|complete|attend)\b/.test(lower)) {
+      return { badge: '🎯 FOCUS QUEST', sprintScore: 72, tone: 'cobalt' };
     }
-    return { badge: '✨ NEXT MISSION', sprintScore: 60, tone: 'yellow' };
+    return { badge: '✨ NEXT MISSION', sprintScore: 62, tone: 'yellow' };
   }
 
   function extractKeywords(text, limit = 6) {
@@ -527,112 +631,441 @@
       id: 'biology',
       label: 'Biology & Life Science',
       emoji: '🧬',
-      rx: /\b(biology|biolgy|photosynthesis|chlorophyll|cell|mitosis|dna|ecosystem|organism|plant|respiration|osmosis|anatomy|genetics|biome|volcano\s+mold|evolution)\b/i,
-      branches: ['Core Biological Concepts', 'Process & Inputs/Outputs', 'Examples & Lab Checks'],
-      cardPrompts: [
-        { tag: '🧬 MECHANISM CHECK', q: (t) => `In ${t}, what are the inputs, key cellular structure, and final outputs?`, a: (d) => `Review the biochemical inputs → process steps → outputs involved in ${d}.` },
-        { tag: '🌱 FEYNMAN EXPLAIN', q: (t) => `Explain ${t} simply in 2 sentences as if teaching a classmate.`, a: (d) => `Self-check: did you name the key structure and why ${d} matters to living organisms?` },
-      ],
+      rx: /\b(biology|biolgy|microorganism|microorganisms|microbe|microbes|microbiology|bacteria|bacterium|virus|viruses|fungi|fungus|protozoa|yeast|algae|prokaryote|eukaryote|microscope|pathogen|immune|enzyme|protein|photosynthesis|chlorophyll|cell|cells|cellular|mitochondria|mitosis|meiosis|dna|rna|genetics|allele|ecosystem|food\s+web|organism|respiration|osmosis|diffusion|anatomy|biome|evolution)\b/i,
+      branches: ['Core Organisms & Cell Structures', 'Biological Mechanisms & Roles', 'Key Comparisons & Examples'],
+      conceptTerms: ['Cell Structure', 'Energy & Metabolism', 'Classification & Function'],
     },
     {
       id: 'chemistry',
       label: 'Chemistry',
       emoji: '⚗️',
-      rx: /\b(chemistry|chemstry|atom|molecule|reaction|acid|base|ph|compound|element|periodic|covalent|ionic|mole|equation|baking\s+soda|vinegar)\b/i,
-      branches: ['Definitions & Bonding', 'Reactions & Balanced Equations', 'Lab Observation & Safety'],
-      cardPrompts: [
-        { tag: '⚗️ REACTION CHECK', q: (t) => `What reactants, observable changes, and products occur in ${t}?`, a: (d) => `Verify atom conservation, reaction state changes, and formulas for ${d}.` },
-        { tag: '🧪 CONCEPT CONTRAST', q: (t) => `How do you distinguish the main chemical properties in ${t}?`, a: (d) => `Recall key property clues (charge, state, pH, or bonding) in ${d}.` },
-      ],
+      rx: /\b(chemistry|chemstry|atom|atoms|molecule|molecules|reaction|reactions|acid|acids|base|bases|ph|compound|compounds|element|elements|periodic|covalent|ionic|metallic|mole|moles|stoichiometry|equation|exothermic|endothermic|solution|solvent|solute|baking\s+soda|vinegar)\b/i,
+      branches: ['Atomic Structure & Bonding', 'Reactions & Conservation of Mass', 'Properties, pH & States'],
+      conceptTerms: ['Electron Configuration', 'Chemical Bonding', 'Reaction Stoichiometry'],
     },
     {
       id: 'physics_space',
       label: 'Physics & Earth/Space',
       emoji: '🔭',
-      rx: /\b(physics|force|gravity|motion|velocity|acceleration|circuit|voltage|energy|wave|light|volcano|planet|solar\s+system|earth|tectonic|magma|orbit|magnet|thermodynamics)\b/i,
-      branches: ['Physical Principles & Laws', 'Forces, Variables & Units', 'Model / Real-World Example'],
-      cardPrompts: [
-        { tag: '⚡ LAW & VARIABLES', q: (t) => `Which physical law or force governs ${t}, and what variables affect it?`, a: (d) => `Check exact SI units, cause → effect relationships, and diagrams for ${d}.` },
-        { tag: '🌍 MODEL APPLICATION', q: (t) => `How does your model or real-world example demonstrate ${t}?`, a: (d) => `Connect each visual part in ${d} back to the underlying scientific principle.` },
-      ],
+      rx: /\b(physics|force|forces|gravity|motion|velocity|acceleration|momentum|friction|newton|circuit|voltage|current|resistance|ohm|energy|kinetic|potential|wave|wavelength|frequency|light|refraction|reflection|volcano|planet|solar\s+system|earth|tectonic|plate\s+tectonics|magma|lava|orbit|magnet|thermodynamics|water\s+cycle|weathering|erosion)\b/i,
+      branches: ['Laws, Forces & Equations', 'Energy Transfer & Systems', 'Observations & Real Models'],
+      conceptTerms: ['Force & Motion Laws', 'Conservation of Energy', 'Units & System Interactions'],
     },
     {
       id: 'math',
       label: 'Mathematics',
       emoji: '📐',
-      rx: /\b(math|mathematics|algebra|geometry|calculus|fraction|decimal|percent|equation|quadratic|triangle|pythagorean|slope|derivative|integral|probability|statistics|ratio)\b/i,
-      branches: ['Formulas & Theorems', 'Step-by-Step Solving Method', 'Edge Cases & Worked Drill'],
-      cardPrompts: [
-        { tag: '📐 FORMULA RECALL', q: (t) => `State the exact formula, theorem, or rule needed to solve ${t} without peeking.`, a: (d) => `Write out symbols and conditions where the formula for ${d} applies.` },
-        { tag: '✏️ WORKED PROBLEM', q: (t) => `Walk through a sample problem in ${t}: what mistake should you watch out for?`, a: (d) => `Verify sign flips, order of operations, and units before boxing your answer in ${d}.` },
-      ],
+      rx: /\b(math|mathematics|mathmatics|algebra|geometry|calculus|trigonometry|sine|cosine|tangent|fraction|fractions|decimal|percent|equation|equations|quadratic|linear|triangle|pythagorean|slope|derivative|integral|logarithm|matrix|polynomial|probability|statistics|ratio)\b/i,
+      branches: ['Theorems & Formulas', 'Solution Steps & Invariants', 'Worked Examples & Verification'],
+      conceptTerms: ['Core Formula / Identity', 'Stepwise Solution Method', 'Domain & Boundary Checks'],
     },
     {
       id: 'history',
-      label: 'History & Social Studies',
+      label: 'History & Civics',
       emoji: '🏛️',
-      rx: /\b(history|civilization|revolution|constitution|mesopotamia|egypt|rome|democracy|war|treaty|explorer|timeline|geography|economy|government|empire)\b/i,
-      branches: ['Timeline & Key Figures', 'Causes & Turning Points', 'Historical Impact & Evidence'],
-      cardPrompts: [
-        { tag: '🏛️ CAUSE & EFFECT', q: (t) => `What caused ${t}, and what changed afterward?`, a: (d) => `Link 2 root causes to 2 major outcomes or historical primary evidence for ${d}.` },
-        { tag: '📜 KEY DATES & PEOPLE', q: (t) => `Who were the key figures or civilizations in ${t} and what was their role?`, a: (d) => `Place ${d} in chronological order with geographic context.` },
-      ],
+      rx: /\b(history|civilization|revolution|constitution|mesopotamia|egypt|rome|greece|renaissance|industrial|world\s+war|cold\s+war|democracy|monarchy|treaty|explorer|timeline|geography|economy|supply|demand|government|branches\s+of\s+government|empire|amendment)\b/i,
+      branches: ['Chronology & Historical Context', 'Root Causes & Key Figures', 'Outcomes & Primary Evidence'],
+      conceptTerms: ['Causal Drivers', 'Chronological Turning Points', 'Short & Long-Term Impact'],
     },
     {
       id: 'literature',
       label: 'Literature & Writing',
       emoji: '✍️',
-      rx: /\b(essay|thesis|paragraph|outline|novel|chapter|poem|grammar|rhetoric|story|book\s+report|character|metaphor|literature|writing|reading|comprehension)\b/i,
-      branches: ['Thesis & Central Idea', 'Evidence & Literary Devices', 'Structure & Revision Check'],
-      cardPrompts: [
-        { tag: '✍️ CLAIM & EVIDENCE', q: (t) => `What is your central claim or theme in ${t}, and which quote/detail proves it?`, a: (d) => `Pair every topic sentence in ${d} with textual evidence + analysis.` },
-        { tag: '📖 ACTIVE COMPREHENSION', q: (t) => `Summarize the core conflict, argument, or turning point in ${t}.`, a: (d) => `Connect character motivation or author purpose back to the conclusion of ${d}.` },
-      ],
+      rx: /\b(essay|thesis|paragraph|outline|novel|chapter|poem|poetry|grammar|rhetoric|story|book\s+report|character|metaphor|simile|irony|imagery|literature|writing|reading|comprehension|persuasive)\b/i,
+      branches: ['Thesis & Literary Argument', 'Devices, Tone & Structure', 'Textual Evidence & Revision'],
+      conceptTerms: ['Central Claim / Theme', 'Literary Devices & Evidence', 'Organization & Coherence'],
     },
     {
       id: 'coding',
       label: 'Computer Science',
       emoji: '💻',
-      rx: /\b(coding|programming|python|javascript|html|css|algorithm|loop|function|variable|array|database|debug|software|app|robotics)\b/i,
-      branches: ['Core Logic & Data Structures', 'Implementation Steps', 'Edge Cases & Tests'],
-      cardPrompts: [
-        { tag: '💻 TRACE & COMPLEXITY', q: (t) => `Trace how inputs flow through ${t} and what edge case could break it.`, a: (d) => `Check empty/null inputs, loop bounds, and expected output types for ${d}.` },
-      ],
+      rx: /\b(coding|programming|python|javascript|java|c\+\+|html|css|algorithm|algorithms|recursion|recursive|loop|function|variable|array|hash\s*map|binary\s*search|sorting|complexity|big\s*o|database|debug|software|api|robotics)\b/i,
+      branches: ['Data Structures & Core Logic', 'Algorithmic Steps & Complexity', 'Edge Cases & Testing'],
+      conceptTerms: ['Base State & Invariant', 'Time / Space Tradeoffs', 'Edge Cases & Assertions'],
     },
     {
       id: 'languages',
       label: 'World Languages',
       emoji: '🗣️',
-      rx: /\b(spanish|french|german|latin|mandarin|japanese|vocabulary|vocab|conjugat|translate|pronunciation|phrase)\b/i,
-      branches: ['Core Vocabulary & Meanings', 'Grammar & Conjugation Patterns', 'Speaking / Conversation Practice'],
-      cardPrompts: [
-        { tag: '🗣️ ACTIVE RECALL', q: (t) => `Recall 5 core terms or grammar patterns from ${t} and use 1 in a full sentence.`, a: (d) => `Test spelling, gender/tense agreement, and spoken pronunciation for ${d}.` },
+      rx: /\b(spanish|french|german|latin|mandarin|japanese|korean|italian|vocabulary|vocab|conjugat|translate|pronunciation|tense|subjunctive|phrase)\b/i,
+      branches: ['Core Vocabulary & Roots', 'Grammar & Verb Conjugation', 'Context & Usage Patterns'],
+      conceptTerms: ['Stem & Pattern Recognition', 'Tense & Agreement Rules', 'Idiomatic Usage'],
+    },
+  ];
+
+  // Curated factual micro-concept bank providing concrete testable Q&A for core school concepts.
+  const FACTUAL_CONCEPT_BANK = [
+    {
+      rx: /\bmicro-?organisms?|microbes?|microbiology\b/i,
+      subject: 'Biology & Life Science',
+      cards: [
+        { tag: '🦠 CLASSIFICATION', q: 'What are the 5 major groups of microorganisms?', a: 'Bacteria, viruses, fungi (yeasts & molds), protozoa, and microscopic algae.' },
+        { tag: '🔬 CELL COMPARISON', q: 'How do bacteria differ structurally from viruses?', a: 'Bacteria are single-celled living prokaryotes (no nucleus, reproduce independently via binary fission); viruses are acellular genetic particles that must hijack a living host cell to replicate.' },
+        { tag: '🌱 ECOLOGICAL ROLES', q: 'Name two beneficial roles and one harmful role of microorganisms.', a: 'Beneficial: decomposing dead organic matter & recycling nitrogen; fermenting yogurt/bread or aiding gut digestion. Harmful: pathogens causing infections such as strep throat or influenza.' },
+        { tag: '🧪 LAB CONTROL', q: 'How do antibiotics differ from vaccines when fighting microbial disease?', a: 'Antibiotics directly kill or inhibit living bacteria (ineffective against viruses), while vaccines train the immune system beforehand to recognize and neutralize specific pathogens.' },
+      ],
+    },
+    {
+      rx: /\bbacteria|prokaryote|eukaryote\b/i,
+      subject: 'Biology & Life Science',
+      cards: [
+        { tag: '🧫 CELL STRUCTURE', q: 'What distinguishes prokaryotic cells (like bacteria) from eukaryotic cells?', a: 'Prokaryotes lack a membrane-bound nucleus and organelles—their circular DNA floats in the nucleoid—whereas eukaryotes store linear DNA inside a true nucleus.' },
+        { tag: '⚗️ REPRODUCTION', q: 'How do bacteria reproduce rapidly, and what limits growth?', a: 'Through asexual binary fission (one cell splits into two genetically identical clones), limited by nutrients, waste buildup, temperature, and competition.' },
+      ],
+    },
+    {
+      rx: /\bvirus|viruses\b/i,
+      subject: 'Biology & Life Science',
+      cards: [
+        { tag: '🧬 VIRAL STRUCTURE', q: 'What are the two universal structural components of every virus?', a: 'Genetic material (either DNA or RNA) enclosed inside a protective protein coat called a capsid.' },
+        { tag: '🦠 REPLICATION', q: 'Why are antibiotics ineffective against viral illnesses?', a: 'Antibiotics target bacterial cell walls or bacterial ribosomes; viruses lack cell walls and metabolism because they use host cell machinery.' },
+      ],
+    },
+    {
+      rx: /\bfungi|fungus|yeast|mold\b/i,
+      subject: 'Biology & Life Science',
+      cards: [
+        { tag: '🍄 KINGDOM FUNGI', q: 'How do fungi obtain nutrients compared to plants?', a: 'Unlike photosynthetic plants, fungi are heterotrophic decomposers: they secrete digestive enzymes externally onto dead matter and absorb the broken-down nutrients.' },
+      ],
+    },
+    {
+      rx: /\bphotosynthesis|chloroplast|chlorophyll\b/i,
+      subject: 'Biology & Life Science',
+      cards: [
+        { tag: '☀️ EQUATION', q: 'What is the balanced chemical equation and purpose of photosynthesis?', a: '6CO₂ + 6H₂O + light energy → C₆H₁₂O₆ (glucose) + 6O₂; plants convert solar energy into chemical energy inside chloroplasts.' },
+        { tag: '🌿 TWO STAGES', q: 'Contrast light-dependent reactions with the Calvin cycle in photosynthesis.', a: 'Light reactions (in thylakoid membranes) split water to release O₂ and generate ATP/NADPH; the Calvin cycle (in the stroma) uses ATP/NADPH to fix CO₂ into glucose.' },
+      ],
+    },
+    {
+      rx: /\bcellular respiration|mitochondria|atp\b/i,
+      subject: 'Biology & Life Science',
+      cards: [
+        { tag: '🔋 ENERGY CONVERSION', q: 'Where does aerobic cellular respiration occur, and what are its inputs & outputs?', a: 'Glycolysis begins in the cytosol, while the Krebs cycle and electron transport chain occur in mitochondria: C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O + ~36–38 ATP.' },
+      ],
+    },
+    {
+      rx: /\bmitosis|meiosis|cell division\b/i,
+      subject: 'Biology & Life Science',
+      cards: [
+        { tag: '🧬 CELL DIVISION', q: 'How do the products of mitosis differ from meiosis?', a: 'Mitosis produces 2 genetically identical diploid (2n) body cells for growth/repair; meiosis produces 4 genetically unique haploid (n) gametes through two divisions and crossing over.' },
+      ],
+    },
+    {
+      rx: /\bdna|rna|genetics|allele|mutation\b/i,
+      subject: 'Biology & Life Science',
+      cards: [
+        { tag: '🧬 BASE PAIRING', q: 'What are the base-pairing rules in DNA vs. RNA?', a: 'In DNA: Adenine pairs with Thymine (A-T) and Cytosine pairs with Guanine (C-G). In RNA: Uracil replaces Thymine (A-U).' },
+      ],
+    },
+    {
+      rx: /\bosmosis|diffusion|membrane\b/i,
+      subject: 'Biology & Life Science',
+      cards: [
+        { tag: '💧 TRANSPORT', q: 'Distinguish diffusion from osmosis across a selectively permeable membrane.', a: 'Diffusion moves solute molecules down a concentration gradient (high → low) without energy; osmosis is specifically the passive movement of water from high water potential to low water potential.' },
+      ],
+    },
+    {
+      rx: /\becosystem|food\s+web|trophic|ecology|symbiosis\b/i,
+      subject: 'Biology & Life Science',
+      cards: [
+        { tag: '🌿 ENERGY FLOW', q: 'Why does roughly only 10% of energy transfer to each higher trophic level?', a: 'Organisms consume ~90% of captured energy for cellular respiration, movement, growth, and heat loss, leaving ~10% stored in biomass for the next consumer.' },
+      ],
+    },
+    {
+      rx: /\bcovalent|ionic|bond|atom|proton|electron|molecule\b/i,
+      subject: 'Chemistry',
+      cards: [
+        { tag: '⚗️ BONDING', q: 'How do ionic and covalent bonds differ in electron behavior?', a: 'Ionic bonds form when a metal transfers valence electrons to a nonmetal, creating oppositely charged ions; covalent bonds form when nonmetals share pairs of valence electrons.' },
+        { tag: '⚛️ SUBATOMIC PARTICLES', q: 'What determines an atom’s identity (atomic number) vs. its chemical reactivity?', a: 'The number of protons in the nucleus defines the element (atomic number), whereas valence electrons in the outermost shell govern chemical bonding and reactivity.' },
+      ],
+    },
+    {
+      rx: /\bacid|acids|base|bases|ph\b/i,
+      subject: 'Chemistry',
+      cards: [
+        { tag: '🧪 PH SCALE', q: 'How do acids and bases differ in H⁺ ion concentration and pH range?', a: 'Acids donate H⁺ (hydronium) ions and have pH < 7; bases accept H⁺ or release OH⁻ ions with pH > 7; pure water is neutral at pH 7 (each pH step = 10× concentration change).' },
+      ],
+    },
+    {
+      rx: /\bnewton|force|inertia|acceleration|momentum|gravity\b/i,
+      subject: 'Physics & Earth/Space',
+      cards: [
+        { tag: '🔭 NEWTONIAN MECHANICS', q: 'State Newton’s Second Law and its SI units.', a: 'F = m × a (net force equals mass times acceleration): 1 Newton (N) = 1 kg·m/s²; net force directly accelerates mass in the direction of the force.' },
+        { tag: '🪐 ACTION-REACTION', q: 'Why don’t action-reaction force pairs cancel out?', a: 'According to Newton’s Third Law, equal and opposite forces act on two different interacting objects, not on the same single body.' },
+      ],
+    },
+    {
+      rx: /\bcircuit|voltage|current|ohm|resistance\b/i,
+      subject: 'Physics & Earth/Space',
+      cards: [
+        { tag: '⚡ OHM’S LAW', q: 'How are voltage, current, and resistance related in an electric circuit?', a: 'V = I × R (Voltage in Volts = Current in Amperes × Resistance in Ohms). In series circuits current stays constant; in parallel circuits voltage stays equal across branches.' },
+      ],
+    },
+    {
+      rx: /\bplate tectonics|volcano|magma|lava|earthquake\b/i,
+      subject: 'Physics & Earth/Space',
+      cards: [
+        { tag: '🌋 GEODYNAMICS', q: 'What are the 3 types of tectonic plate boundaries and their typical landforms?', a: 'Divergent (plates pull apart forming rift valleys/mid-ocean ridges), Convergent (subduction trenches, mountains, volcanoes), and Transform (sliding faults like San Andreas causing earthquakes).' },
+      ],
+    },
+    {
+      rx: /\bpythagorean|triangle|right triangle\b/i,
+      subject: 'Mathematics',
+      cards: [
+        { tag: '📐 THEOREM', q: 'What is the Pythagorean Theorem and when does it apply?', a: 'For any right triangle with legs a, b and hypotenuse c: a² + b² = c². Its converse proves a triangle is right-angled when this equality holds.' },
+      ],
+    },
+    {
+      rx: /\bquadratic|parabola|factoring|discriminant\b/i,
+      subject: 'Mathematics',
+      cards: [
+        { tag: '📐 QUADRATIC FORMULA', q: 'State the Quadratic Formula and what the discriminant (b² − 4ac) tells you.', a: 'x = (−b ± √(b² − 4ac)) / (2a). If b² − 4ac > 0 → 2 real roots; = 0 → 1 repeated real root; < 0 → 2 complex conjugate roots.' },
+      ],
+    },
+    {
+      rx: /\btrigonometry|sine|cosine|tangent|soh\s*cah\s*toa\b/i,
+      subject: 'Mathematics',
+      cards: [
+        { tag: '📐 RIGHT TRIANGLE RATIOS', q: 'Define sin(θ), cos(θ), and tan(θ) using SOH-CAH-TOA and the unit circle.', a: 'sin(θ) = Opposite/Hypotenuse (y-coord), cos(θ) = Adjacent/Hypotenuse (x-coord), tan(θ) = Opposite/Adjacent = sin(θ)/cos(θ).' },
+      ],
+    },
+    {
+      rx: /\bderivative|calculus|integral\b/i,
+      subject: 'Mathematics',
+      cards: [
+        { tag: '📐 FUNDAMENTAL CONCEPTS', q: 'What geometric quantity does a derivative measure vs. a definite integral?', a: 'The derivative f′(x) measures instantaneous rate of change (tangent slope), whereas the definite integral ∫ₐᵇ f(x)dx computes signed net area accumulated under f(x).' },
+      ],
+    },
+    {
+      rx: /\brecursion|recursive|base case\b/i,
+      subject: 'Computer Science',
+      cards: [
+        { tag: '💻 RECURSION INVARIANTS', q: 'What two mandatory parts must every valid recursive function contain?', a: '1) At least one base case that returns directly without recursing, and 2) a recursive step that moves inputs strictly closer to the base case to avoid stack overflow.' },
+      ],
+    },
+    {
+      rx: /\balgorithm|sorting|binary search|big\s*o|hash\s*map\b/i,
+      subject: 'Computer Science',
+      cards: [
+        { tag: '💻 COMPLEXITY', q: 'Why does binary search achieve O(log n) time compared to linear search O(n)?', a: 'Binary search requires sorted input and eliminates half the remaining search space on every comparison (1,000,000 items take ≤ 20 steps).' },
+      ],
+    },
+    {
+      rx: /\bfrench revolution|american revolution|industrial revolution|constitution|democracy\b/i,
+      subject: 'History & Civics',
+      cards: [
+        { tag: '🏛️ HISTORICAL DRIVERS', q: 'Compare major structural causes of modern revolutions & constitutional government.', a: 'Financial crises, unequal taxation without representation, Enlightenment ideas (popular sovereignty & natural rights), and separation of powers into legislative, executive, and judicial checks.' },
       ],
     },
   ];
 
+  // Discipline-level factual anchors for truly unseen topics not yet in FACTUAL_CONCEPT_BANK
+  const SUBJECT_FACTUAL_CARDS = {
+    biology: (topic) => [
+      {
+        tag: '🧬 STRUCTURE & FUNCTION',
+        q: `What biological principle links structure to function when analyzing ${topic}?`,
+        a: `In biology, microscopic shape, membrane compartmentalization, and specialized molecules (proteins/enzymes) determine what biochemical role ${topic} performs inside cells or organisms.`,
+      },
+      {
+        tag: '🌱 ORGANIZATION LEVELS',
+        q: `Trace ${topic} across biological levels of organization.`,
+        a: `Molecules → Organelles → Cells → Tissues → Organs → Organism → Population/Ecosystem; properties at each higher scale emerge from interactions below.`,
+      },
+    ],
+    chemistry: (topic) => [
+      {
+        tag: '⚗️ CONSERVATION & VALENCE',
+        q: `Which fundamental law governs every chemical process in ${topic}?`,
+        a: `Law of Conservation of Mass & Charge: atoms and total electric charge are conserved across reactions; valence electron interactions drive bond breaking and formation.`,
+      },
+    ],
+    physics_space: (topic) => [
+      {
+        tag: '🔭 CONSERVATION LAWS',
+        q: `How do conservation laws simplify analysis of systems in ${topic}?`,
+        a: `Total energy and momentum remain constant in isolated systems (ΔE = W), allowing before/after states to be solved with SI units (kg, m, s, N, J) even when intermediate paths are complex.`,
+      },
+    ],
+    math: (topic) => [
+      {
+        tag: '📐 MATHEMATICAL VERIFICATION',
+        q: `What invariant checks prevent algebraic mistakes when solving ${topic}?`,
+        a: `Track domain restrictions (zero denominators, negative square roots), apply inverse operations identically to both sides, and substitute solutions back into the original equation.`,
+      },
+    ],
+    history: (topic) => [
+      {
+        tag: '🏛️ HISTORICAL CAUSATION',
+        q: `How do historians distinguish immediate triggers from long-term causes in ${topic}?`,
+        a: `Long-term causes span social, economic, and political structures built over decades; triggers spark immediate events whose consequences are verified via primary vs. secondary sources.`,
+      },
+    ],
+    literature: (topic) => [
+      {
+        tag: '✍️ RHETORICAL STRUCTURE',
+        q: `What separates strong analytical writing from plot summary when studying ${topic}?`,
+        a: `Analytical paragraphs pair an arguable claim with specific textual quotation and explain how literary choices (diction, imagery, structure) advance the author’s theme.`,
+      },
+    ],
+    coding: (topic) => [
+      {
+        tag: '💻 CORRECTNESS & EDGE CASES',
+        q: `What boundary conditions should be verified for implementations involving ${topic}?`,
+        a: `Test empty inputs, size-1 inputs, duplicate values, boundary indices, and Big-O time/space scaling under worst-case input size.`,
+      },
+    ],
+    languages: (topic) => [
+      {
+        tag: '🗣️ MORPHOLOGY & SYNTAX',
+        q: `What two grammar axes must agree in target-language sentences about ${topic}?`,
+        a: `Subject-verb person/tense conjugation and noun/adjective gender-number agreement, reinforced through active recall translation both ways.`,
+      },
+    ],
+  };
+
   function detectSubjectProfile(rawText, actions, keywords) {
-    const corpus = `${rawText || ''} ${(actions || []).map((a) => a.title).join(' ')}`;
+    const corpus = `${rawText || ''} ${(actions || []).map((a) => a.title).join(' ')} ${(keywords || []).join(' ')}`;
     for (const prof of SUBJECT_PROFILES) {
       if (prof.rx.test(corpus)) return prof;
     }
     return {
       id: 'general',
-      label: actions?.[0]?.theme?.label || 'Study & Project Craft',
+      label: actions?.[0]?.theme?.label || 'Focused Study',
       emoji: '🧠',
-      branches: ['Core Concepts', 'Action Plan & Milestones', 'Review & Self-Test'],
-      cardPrompts: [
-        { tag: '🧠 ACTIVE RECALL', q: (t) => `Without looking at notes, list the 3 most important takeaways for ${t}.`, a: (d) => `Compare your recall list against your project steps & checklist for ${d}.` },
-        { tag: '🎯 EXECUTION CHECK', q: (t) => `What is the highest-impact next step to move ${t} forward cleanly?`, a: (d) => `Break ${d} into a focused sprint with clear completion criteria.` },
-      ],
+      branches: ['Core Concepts', 'Action Plan & Milestones', 'Review & Key Evidence'],
+      conceptTerms: ['Core Definition', 'Key Mechanism', 'Practical Application'],
     };
+  }
+
+  function extractAcademicTopic(rawText, actions, keywords) {
+    const cleanTopic = (candidate) => {
+      if (!candidate) return '';
+      const beforeClause = String(candidate)
+        .split(/(?:,|\b(?:for\s+\d|tomorrow\b|today\b|tonight\b|every\b|on\s+(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\band\s+(?:also|then|study|studying|solve|solving|practice|practicing|review|reviewing|read|reading|write|writing|submit|remind|finish|complete|attend|make|build|work|\d+)))/i)[0];
+      let t = global.MindfluxCore?.cleanTaskTitle
+        ? global.MindfluxCore.cleanTaskTitle(beforeClause, { asProject: true })
+        : String(beforeClause);
+      t = t
+        .replace(/^(?:study|studying|learn|learning|review|reviewing|practice|practicing|read|reading|write|writing|solve|solving|complete|completing|finish|finishing|attend|attending|prepare|preparing|work\s+on|chapter\s+on|notes\s+on|quiz\s+on|test\s+on|exam\s+on|project\s+on|project\s+about)\s+/i, '')
+        .replace(/\b(?:study\s+session|practice\s+session|review\s+session|homework|assignment)\b/gi, '')
+        .replace(/^(?:on|for|about|of|the|a|an|my)\s+/i, '')
+        .replace(/\s+(?:on|for|about|of)$/i, '')
+        .replace(/[.,;:!?]+$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!t || /^(?:minutes?|mins?|hours?|hrs?|studio|session|today|tomorrow|yesterday|daily|weekly)$/i.test(t)) return '';
+      // Title Case meaningful words while preserving short lowercase prepositions in middle
+      const small = new Set(['of', 'and', 'in', 'on', 'the', 'to', 'for', 'a', 'an']);
+      const formatted = t.split(/\s+/).map((w, idx) => {
+        if (idx > 0 && small.has(w.toLowerCase())) return w.toLowerCase();
+        if (/^(?:DNA|RNA|ATP|PH|WWII|CSS|HTML|SQL|API)$/i.test(w)) return w.toUpperCase();
+        return w.charAt(0).toUpperCase() + w.slice(1);
+      }).join(' ');
+      return formatted.length > 34 ? `${formatted.slice(0, 31).trim()}...` : formatted;
+    };
+
+    // 1. Check explicit study/topic phrase patterns in raw text
+    const lines = String(rawText || '').split(/[\n.!?;]+/).map((l) => l.trim()).filter(Boolean);
+    for (const line of lines) {
+      const m = line.match(/\b(?:studying|study|learn|learning|review|reviewing|practice|practicing|notes\s+on|chapter\s+on|quiz\s+on|test\s+on|exam\s+on|report\s+on|project\s+(?:on|about)|topic\s*:)\s+(.+)/i);
+      if (m && m[1]) {
+        const picked = cleanTopic(m[1]);
+        if (picked && picked.length >= 3) return picked;
+      }
+      const prefixTopic = line.match(/^([a-z][a-z\s-]{2,32}?)\s+(?:study\s+session|review|practice|homework|project|lab|exam|quiz|test)\b/i);
+      if (prefixTopic && prefixTopic[1]) {
+        const picked = cleanTopic(prefixTopic[1]);
+        if (picked && picked.length >= 3) return picked;
+      }
+    }
+
+    // 2. Score action candidates & keywords cleanly
+    const richAction = (actions || []).find((a) => a.theme?.id === 'BUILD') || (actions || [])[0];
+    if (richAction) {
+      const fromAct = cleanTopic(richAction.title);
+      if (fromAct && fromAct.length >= 4) return fromAct;
+    }
+
+    if (Array.isArray(keywords) && keywords.length) {
+      const top = cleanTopic(keywords[0]);
+      if (top) return top;
+    }
+    return 'Study Plan';
+  }
+
+  function extractPromptFactualCards(rawText, subject, catId) {
+    const cards = [];
+    const text = String(rawText || '');
+    const sentences = text.split(/[\n.!?;]+/).map((s) => s.trim()).filter((s) => s.length >= 6);
+
+    for (const s of sentences) {
+      // Pattern A: Definition / Identity ("Prokaryotes are single-celled organisms without a nucleus")
+      const defMatch = s.match(/^([A-Z0-9][^,:;]{2,42}?)\s+(?:is|are|means|refers to)\s+([^]{6,160})$/i);
+      if (defMatch && !/^(?:i|we|you|today|tomorrow|there|this|it)\b/i.test(defMatch[1].trim())) {
+        const term = cleanGrammarAndCase(defMatch[1]);
+        const def = defMatch[2].trim().replace(/[.,;]+$/, '');
+        cards.push({
+          emoji: subject.emoji || '📘',
+          catId,
+          frontTag: `📘 DEFINITION · ${subject.label}`,
+          frontText: `What is/are ${term}?`,
+          backTag: '✅ FACTUAL ANSWER',
+          backText: `${term}: ${def.charAt(0).toUpperCase() + def.slice(1)}.`,
+        });
+        continue;
+      }
+      // Pattern B: Inclusion / Examples ("Types of microorganisms include bacteria, viruses, fungi")
+      const incMatch = s.match(/^([^]{4,55}?)\s+(?:includes?|consists? of|contains?)\s+([^]{6,150})$/i);
+      if (incMatch) {
+        const lhs = cleanGrammarAndCase(incMatch[1]);
+        cards.push({
+          emoji: subject.emoji || '🧪',
+          catId,
+          frontTag: `🧩 COMPONENTS · ${subject.label}`,
+          frontText: `What does ${lhs} include or consist of?`,
+          backTag: '✅ FACTUAL ANSWER',
+          backText: `${lhs} includes ${incMatch[2].trim().replace(/[.]+$/, '')}.`,
+        });
+        continue;
+      }
+      // Pattern C: Formula ("F = m * a", "pH = -log[H+]")
+      const eqMatch = s.match(/^([A-Za-z0-9_()\s]{1,28}\s*=\s*[^=]{2,48})$/);
+      if (eqMatch) {
+        const eq = eqMatch[1].trim();
+        const lhs = eq.split('=')[0].trim();
+        cards.push({
+          emoji: '📐',
+          catId,
+          frontTag: `📐 FORMULA · ${subject.label}`,
+          frontText: `State the equation for ${lhs}.`,
+          backTag: '✅ EQUATION',
+          backText: eq,
+        });
+        continue;
+      }
+      // Pattern D: Causal / Process statement ("Endothermic reactions absorb heat energy from surroundings")
+      const procMatch = s.match(/^([A-Z0-9][^,:;]{2,44}?)\s+(absorbs?|releases?|converts?|produces?|transfers?|causes?|forms?|requires?|creates?|generates?|prevents?|reduces?|increases?|regulates?|catalyzes?|breaks? down)\s+([^]{6,160})$/i);
+      if (procMatch && !/^(?:i|we|you|today|tomorrow|please)\b/i.test(procMatch[1].trim())) {
+        const subj = cleanGrammarAndCase(procMatch[1]);
+        cards.push({
+          emoji: subject.emoji || '🔬',
+          catId,
+          frontTag: `🔬 MECHANISM · ${subject.label}`,
+          frontText: `How does ${subj} act in this process?`,
+          backTag: '✅ FACTUAL ANSWER',
+          backText: `${subj} ${procMatch[2].toLowerCase()} ${procMatch[3].trim().replace(/[.]+$/, '')}.`,
+        });
+      }
+    }
+    return cards;
   }
 
   function buildAcademicFlashcards(result, rawText) {
     const subject = result.subjectProfile || detectSubjectProfile(rawText, result.actions, result.keywords);
-    const topic = result.keywords?.[0]
-      ? result.keywords.slice(0, 2).join(' & ')
-      : (result.actions?.[0]?.title || 'this topic');
+    const topicTitle = result.academicTopic || extractAcademicTopic(rawText, result.actions, result.keywords);
+    const primaryCat = result.themes?.[0]?.id || 'BUILD';
+    const corpus = `${rawText || ''} ${(result.actions || []).map((a) => a.title).join(' ')} ${topicTitle}`;
     const deck = [];
     const seenFront = new Set();
 
@@ -643,50 +1076,88 @@
       deck.push({ id: uid('fc'), ...c });
     };
 
-    // 1. Subject-specific recall & comprehension cards
-    (subject.cardPrompts || []).forEach((cp, idx) => {
-      pushCard({
-        emoji: subject.emoji || '📚',
-        catId: result.themes?.[0]?.id || 'BUILD',
-        frontTag: `${cp.tag} · ${subject.label}`,
-        frontText: cp.q(topic),
-        backTag: '💡 STUDY KEY & RUBRIC',
-        backText: cp.a(topic),
-      });
-    });
+    // Layer 1: Factual definitions, components & formulas extracted directly from user notes
+    extractPromptFactualCards(rawText, subject, primaryCat).forEach(pushCard);
 
-    // 2. Open questions converted into targeted recall prompts
+    // Layer 2: Curated factual concept bank matching academic concepts in the prompt
+    for (const bankEntry of FACTUAL_CONCEPT_BANK) {
+      if (bankEntry.rx.test(corpus)) {
+        bankEntry.cards.forEach((fc) => {
+          pushCard({
+            emoji: subject.emoji || '📚',
+            catId: primaryCat,
+            frontTag: `${fc.tag} · ${bankEntry.subject}`,
+            frontText: fc.q,
+            backTag: '✅ FACTUAL ANSWER',
+            backText: fc.a,
+          });
+        });
+      }
+    }
+
+    // Layer 3: Discipline-grounded factual cards for unseen topics without generic boilerplate
+    if (deck.length < 3) {
+      const genFn = SUBJECT_FACTUAL_CARDS[subject.id];
+      if (typeof genFn === 'function') {
+        genFn(topicTitle).forEach((fc) => {
+          pushCard({
+            emoji: subject.emoji || '📚',
+            catId: primaryCat,
+            frontTag: `${fc.tag} · ${subject.label}`,
+            frontText: fc.q,
+            backTag: '💡 CORE PRINCIPLE',
+            backText: fc.a,
+          });
+        });
+      }
+    }
+
+    // Layer 4: Open questions from the brain dump formatted as specific Q&A checks
     (result.parking || []).forEach((q) => {
+      const qClean = cleanGrammarAndCase(q.title);
       pushCard({
         emoji: '❓',
-        catId: q.theme?.id || 'BUILD',
-        frontTag: '❓ CONCEPT QUESTION',
-        frontText: q.title.endsWith('?') ? q.title : `${q.title}?`,
-        backTag: '🔍 CHECKPOINTS & SOURCES',
-        backText: `Review class notes, textbook examples, or your project outline on "${topic}" to verify the answer.`,
+        catId: q.theme?.id || primaryCat,
+        frontTag: `❓ KEY QUESTION · ${subject.label}`,
+        frontText: qClean.endsWith('?') ? qClean : `${qClean}?`,
+        backTag: '🎯 TARGET ANSWER CHECK',
+        backText: `Identify the defining mechanism, evidence, and units/examples relating "${topicTitle}" to ${qClean.replace(/\?$/, '')}.`,
       });
     });
 
-    // 3. Action items converted into procedural / deliverable mastery checks (skip trivial chores/hooks)
-    (result.actions || []).slice(0, 6).forEach((a, idx) => {
-      const clean = a.title;
-      const cat = a.theme?.id || 'BUILD';
-      pushCard({
-        emoji: a.emoji || subject.emoji || '🎯',
-        catId: cat,
-        frontTag: `🧩 STEP ${idx + 1} MASTERY · ${subject.label}`,
-        frontText: `How will you complete and verify: "${clean}"?`,
-        backTag: '✅ VERIFICATION STANDARD',
-        backText: a.branches?.length
-          ? a.branches.map((b) => `${b.emoji || '•'} ${b.text}`).join(' | ')
-          : `Target (${a.badge}): Complete "${clean}", double-check accuracy against requirements, and mark done on Mega Board.`,
+    // Ensure every study session has concrete flashcards if input was purely operational tasks
+    if (deck.length < 2) {
+      (result.actions || []).slice(0, 4).forEach((a, idx) => {
+        pushCard({
+          emoji: a.emoji || subject.emoji || '🎯',
+          catId: a.theme?.id || primaryCat,
+          frontTag: `🎯 STEP ${idx + 1} · ${subject.label}`,
+          frontText: `What defines complete mastery of: ${a.title}?`,
+          backTag: '✅ COMPLETION STANDARD',
+          backText: `${a.title}${a.durationMinutes ? ` (${a.durationMinutes} min focused block)` : ''} — summarize key definitions, verify practice accuracy, and log completion.`,
+        });
       });
-    });
+    }
 
     return deck.slice(0, 12);
   }
 
   function estimateStudySession(rawText, actions, flashcards, subject) {
+    const explicitMissions = (actions || []).filter((a) => a.durationMinutes > 0);
+    const totalExplicit = explicitMissions.reduce((sum, a) => sum + a.durationMinutes, 0);
+    if (explicitMissions.length > 0) {
+      return {
+        recommendedMinutes: explicitMissions[0].durationMinutes,
+        totalPlannedMinutes: totalExplicit,
+        timedMissionCount: explicitMissions.length,
+        focusStyle: explicitMissions.length > 1
+          ? `${explicitMissions.length} Timed Missions (${totalExplicit}m total planned)`
+          : `${explicitMissions[0].durationMinutes}-Min Focused Study Block`,
+        subjectLabel: `${subject.emoji} ${subject.label}`,
+        cardCount: (flashcards || []).length,
+      };
+    }
+
     const lower = `${rawText || ''} ${(actions || []).map((a) => a.title).join(' ')}`.toLowerCase();
     const count = (actions || []).length;
     let recommendedMinutes = 15;
@@ -695,7 +1166,7 @@
     if (/\b(exam|midterm|final|big project|research paper|model|presentation)\b/.test(lower) || count >= 5) {
       recommendedMinutes = 25;
       focusStyle = 'Deep Pomodoro Study Block (25m focus + 5m recall break)';
-    } else if (/\b(essay|lab|chapters?|biology|chemistry|physics|calculus|algebra|history)\b/.test(lower) || count >= 3) {
+    } else if (/\b(essay|lab|chapters?|biology|microorganisms|chemistry|physics|calculus|algebra|history)\b/.test(lower) || count >= 3) {
       recommendedMinutes = 20;
       focusStyle = 'Active Recall + Practice Block';
     } else if (/\b(flashcard|vocab|quiz|quick review)\b/.test(lower) || count <= 1) {
@@ -705,6 +1176,8 @@
 
     return {
       recommendedMinutes,
+      totalPlannedMinutes: recommendedMinutes,
+      timedMissionCount: 0,
       focusStyle,
       subjectLabel: `${subject.emoji} ${subject.label}`,
       cardCount: (flashcards || []).length,
@@ -712,31 +1185,18 @@
   }
 
   function derivePrimaryProjectName(rawText, result) {
-    const actions = result?.actions || [];
     const kws = result?.keywords || [];
-    const stripTemp = (s) => String(s || '')
-      .replace(/\b(today|tomorrow|tonight|morning|evening|afternoon|next week|every\s+\w+|at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\b/gi, '')
-      .replace(/^(?:finish|complete|do|make|build|work on|study for|prepare|prep|start)\s+/i, '')
-      .replace(/\s+/g, ' ')
-      .trim();
+    const actions = result?.actions || [];
+    const topic = extractAcademicTopic(rawText, actions, kws);
+    if (topic && topic !== 'Study Plan') return topic;
 
-    // Score candidate lines/actions by richness & academic/project priority rather than quick-win sort order
-    const firstRawLine = String(rawText || '').split(/[\n.!?]+/)[0] || '';
-    const candidates = [
-      ...actions.map((a) => ({ raw: a.title, score: a.title.split(/\s+/).length * 2 + (a.theme?.id === 'BUILD' ? 4 : 0) })),
-      { raw: firstRawLine, score: firstRawLine.split(/\s+/).length + 2 },
-    ].sort((a, b) => b.score - a.score);
-
-    const best = stripTemp(candidates[0]?.raw || '');
-    if (best && best.length >= 4) {
-      const cap = best.charAt(0).toUpperCase() + best.slice(1);
-      return cap.length > 34 ? `${cap.slice(0, 31).trim()}...` : cap;
+    const cleanFirst = global.MindfluxCore?.cleanTaskTitle
+      ? global.MindfluxCore.cleanTaskTitle(String(rawText || '').split(/[\n.!?;]+/)[0] || '', { asProject: true })
+      : '';
+    if (cleanFirst && cleanFirst.length >= 4) {
+      return cleanFirst.length > 34 ? `${cleanFirst.slice(0, 31).trim()}...` : cleanFirst;
     }
-    if (kws.length) {
-      const phrase = kws.slice(0, 2).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-      return phrase.slice(0, 32);
-    }
-    return 'Started Study Project';
+    return 'Study Project';
   }
 
   /**
@@ -744,10 +1204,11 @@
    */
   function buildMindmap(result, rawText = '') {
     const subject = result.subjectProfile || detectSubjectProfile(rawText, result.actions, result.keywords);
-    const topicLabel = result.keywords?.[0] ? result.keywords[0].toUpperCase() : 'STUDY';
-    const rootTitle = subject.id !== 'general'
-      ? `${subject.emoji} ${subject.label.split('&')[0].trim().toUpperCase()}: ${topicLabel}`
-      : `${subject.emoji} ${topicLabel} STUDIO`;
+    const topicTitle = result.academicTopic || extractAcademicTopic(rawText, result.actions, result.keywords);
+    const subjectShort = subject.label.split('&')[0].trim();
+    const rootTitle = (topicTitle && topicTitle.toLowerCase() !== subjectShort.toLowerCase() && subject.id !== 'general')
+      ? `${subject.emoji} ${topicTitle} (${subjectShort})`
+      : `${subject.emoji} ${topicTitle}`;
 
     const nodes = [
       {
@@ -761,20 +1222,34 @@
       },
     ];
 
-    // Subject-specific taxonomy branches
-    const branchTitles = subject.branches || ['Core Concepts', 'Tasks & Deliverables', 'Review & Recall'];
+    const branchTitles = subject.branches || ['Core Concepts', 'Tasks & Deliverables', 'Key Recall'];
     const actionsByTheme = result.actions || [];
+    const conceptChildren = [];
+    (result.flashcards || []).slice(0, 3).forEach((fc, i) => {
+      conceptChildren.push({
+        id: `mm_fc_${i}`,
+        kind: 'FACT',
+        title: `${fc.frontText.slice(0, 58)}${fc.frontText.length > 58 ? '…' : ''}`,
+        categoryId: fc.catId || 'BUILD',
+      });
+    });
+    if (!conceptChildren.length) {
+      (result.keywords || []).slice(0, 3).forEach((kw, i) => {
+        conceptChildren.push({
+          id: `mm_kw_${i}`,
+          kind: 'CONCEPT',
+          title: kw.charAt(0).toUpperCase() + kw.slice(1),
+          categoryId: 'BUILD',
+        });
+      });
+    }
+
     const branchGroups = [
       {
         id: 'theme_CORE',
         categoryId: 'BUILD',
         title: `${subject.emoji} ${branchTitles[0]}`,
-        children: (result.keywords || []).slice(0, 3).map((kw, i) => ({
-          id: `mm_kw_${i}`,
-          kind: 'CONCEPT',
-          title: `Key Concept: ${kw.charAt(0).toUpperCase() + kw.slice(1)}`,
-          categoryId: 'BUILD',
-        })),
+        children: conceptChildren,
       },
       {
         id: 'theme_STEPS',
@@ -782,7 +1257,7 @@
         title: `🛠️ ${branchTitles[1]}`,
         children: actionsByTheme.slice(0, 4).map((a) => ({
           id: `mm_${a.id}`,
-          kind: 'MISSION',
+          kind: a.durationMinutes ? `⏱️ ${a.durationMinutes}M` : 'MISSION',
           title: a.title,
           categoryId: a.theme?.id || 'BUILD',
         })),
@@ -798,11 +1273,11 @@
             title: p.title,
             categoryId: p.theme?.id || 'IDEA',
           })),
-          ...(result.flashcards || []).slice(0, 2).map((fc) => ({
-            id: `mm_${fc.id}`,
-            kind: 'RECALL',
-            title: fc.frontText.slice(0, 62),
-            categoryId: fc.catId || 'BUILD',
+          ...(result.flashcards || []).slice(0, 2).map((fc, i) => ({
+            id: `mm_ans_${i}`,
+            kind: 'ANSWER',
+            title: `${fc.backText.slice(0, 62)}${fc.backText.length > 62 ? '…' : ''}`,
+            categoryId: fc.catId || 'LIFE',
           })),
         ],
       },
@@ -812,8 +1287,8 @@
       branchGroups.push({
         id: 'theme_BUILD',
         categoryId: 'BUILD',
-        title: `${subject.emoji} ${subject.label}`,
-        children: [{ id: 'mm_seed', kind: 'IDEA', title: 'Add tasks or key notes to grow this branch!', categoryId: 'BUILD' }],
+        title: `${subject.emoji} ${topicTitle}`,
+        children: [{ id: 'mm_seed', kind: 'TOPIC', title: topicTitle, categoryId: 'BUILD' }],
       });
     }
 
@@ -1114,23 +1589,34 @@
 
       if (verdict.kind === 'action') {
         const title = stripActionFluff(frag);
-        const effort = scoreActionEffort(title, frag);
+        const durationMinutes = extractDurationMinutes(frag);
+        const dtInfo = global.MindfluxCore?.parseDateTimeInput
+          ? global.MindfluxCore.parseDateTimeInput(frag, new Date())
+          : null;
+        const effort = scoreActionEffort(title, frag, durationMinutes);
         actions.push({
           id: uid('act'),
-          emoji: smartEmoji(title, theme.id),
+          taskId: uid('task'),
+          emoji: durationMinutes ? '⏱️' : smartEmoji(title, theme.id),
           title,
           raw: frag,
           theme: { ...theme, emoji: CATEGORY_EMOJI[theme.id] || '🔮' },
           badge: effort.badge,
           tone: effort.tone,
           sprintScore: effort.sprintScore,
+          durationMinutes: durationMinutes || undefined,
+          isTimedMission: Boolean(durationMinutes),
+          scheduledDate: (dtInfo?.ok && dtInfo.dateKey) ? dtInfo.dateKey : undefined,
+          dueAt: (dtInfo?.ok && dtInfo.dueAt) ? dtInfo.dueAt : null,
+          hasExplicitTime: Boolean(dtInfo?.hasTime),
+          recurrence: dtInfo?.recurrence || null,
           done: false,
           stamp: null,
           branches: [],
         });
       } else if (verdict.kind === 'hook') {
         rawHooks.push(frag);
-      } else {
+      } else if (verdict.kind === 'parking') {
         const cleanQ = frag.charAt(0).toUpperCase() + frag.slice(1);
         parking.push({
           id: uid('park'),
@@ -1150,13 +1636,18 @@
     const hooks = synthesizeCatchyHooks(rawHooks, actions, keywords, themes);
 
     const subjectProfile = detectSubjectProfile(trimmed, actions, keywords);
+    const academicTopic = extractAcademicTopic(trimmed, actions, keywords);
+    const sprintTarget = actions.find((a) => a.isTimedMission) || actions[0];
 
-    const microSprint = actions[0]
+    const microSprint = sprintTarget
       ? {
-          actionId: actions[0].id,
-          title: actions[0].title,
-          badge: actions[0].badge,
-          reason: `${subjectProfile.emoji} ${subjectProfile.label} focus — ${actions[0].sprintScore >= 80 ? 'Fastest win right now.' : 'Highest-leverage step first.'}`,
+          actionId: sprintTarget.id,
+          title: sprintTarget.title,
+          badge: sprintTarget.badge,
+          durationMinutes: sprintTarget.durationMinutes || undefined,
+          reason: sprintTarget.durationMinutes
+            ? `⏱️ ${sprintTarget.durationMinutes}-minute timed mission (${academicTopic}).`
+            : `${subjectProfile.emoji} ${academicTopic} — ${sprintTarget.sprintScore >= 80 ? 'Fastest win right now.' : 'Highest-leverage step first.'}`,
         }
       : null;
 
@@ -1174,6 +1665,7 @@
       themes,
       keywords,
       subjectProfile,
+      academicTopic,
       microSprint,
       stats: {
         fragments: fragments.length,
@@ -1201,6 +1693,7 @@
     mintSparkBooster,
     inferSuggestedDateKey,
     detectSubjectProfile,
+    extractAcademicTopic,
     buildAcademicFlashcards,
     estimateStudySession,
     derivePrimaryProjectName,
