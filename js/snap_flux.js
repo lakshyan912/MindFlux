@@ -195,11 +195,11 @@
       linesInput.value = extracted.lines.join('\n');
 
       if (statusBadge) {
-        statusBadge.textContent = extracted.mode === 'gemini' || extracted.mode === 'proxy'
-          ? '🤖 GEMINI MULTIMODAL READY (EDITABLE)'
+        statusBadge.textContent = (extracted.mode === 'ai' || extracted.mode === 'gemini' || extracted.mode === 'proxy')
+          ? '🤖 AI VISION READY (EDITABLE)'
           : (extracted.mode === 'text_detector'
-            ? '🔤 ON-DEVICE TEXT DETECTED (EDITABLE)'
-            : '✏️ IMAGE SAVED — REVIEW & EDIT NOTES');
+            ? '🔤 OFFLINE TEXT DETECTED (EDITABLE)'
+            : '📴 OFFLINE MODE — REVIEW & EDIT NOTES');
       }
 
       activeSnap = {
@@ -253,34 +253,35 @@
       const bridge = global.MindfluxAppBridge;
       if (!bridge) return;
 
+      const snapKey = activeSnap?.id || `snap_${Date.now()}`;
       if (target === 'note') {
         bridge.addNote(combined, true);
-        bridge.awardXp(15, `Snap & Flux -> Desk Note: ${title}`);
+        bridge.awardXp(15, `Snap & Flux -> Desk Note: ${title}`, `snap_${snapKey}_note`);
         bridge.showToast('📌 Saved editable note to Desk (+15 XP)!');
       } else if (target === 'mindmap') {
         bridge.fluxText(combined);
         bridge.setView('mindmap');
-        bridge.awardXp(15, `Snap & Flux -> Mindmap: ${title}`);
+        bridge.awardXp(15, `Snap & Flux -> Mindmap: ${title}`, `snap_${snapKey}_mindmap`);
         closeModal();
       } else if (target === 'flashcards') {
         bridge.fluxText(combined);
         bridge.setView('flashcards');
-        bridge.awardXp(15, `Snap & Flux -> Flashcards: ${title}`);
+        bridge.awardXp(15, `Snap & Flux -> Flashcards: ${title}`, `snap_${snapKey}_flashcards`);
         closeModal();
       } else if (target === 'infographic') {
         bridge.fluxText(combined);
         bridge.setView('infographic');
-        bridge.awardXp(15, `Snap & Flux -> Infographic: ${title}`);
+        bridge.awardXp(15, `Snap & Flux -> Infographic: ${title}`, `snap_${snapKey}_infographic`);
         closeModal();
       } else if (target === 'todos') {
         bridge.fluxText(rawLines);
         bridge.setView('board');
-        bridge.awardXp(15, `Snap & Flux -> To-Do List: ${title}`);
+        bridge.awardXp(15, `Snap & Flux -> To-Do List: ${title}`, `snap_${snapKey}_todos`);
         closeModal();
       } else if (target === 'plan') {
         bridge.fluxText(combined);
         bridge.setView('flowchart');
-        bridge.awardXp(15, `Snap & Flux -> Project Plan: ${title}`);
+        bridge.awardXp(15, `Snap & Flux -> Project Plan: ${title}`, `snap_${snapKey}_plan`);
         closeModal();
       }
       bridge.recordActivity('snap_converted', `${title} -> ${target}`);

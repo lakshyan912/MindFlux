@@ -145,6 +145,7 @@
       calendarBg: 'aurora-pastel',
       scheduleBg: 'clean-paper',
       uniformTheme: 'none',
+      reducedMotion: false,
       season: 'auto',
       autoCorrect: true,
       ambientTrack: 'off',
@@ -166,7 +167,17 @@
     viewMode: 'board', // 'board' | 'canvas' | 'mindmap' | 'flowchart' | 'infographic'
     activeTheme: 'ALL',
     activeProjectId: 'ALL',
+    currentWorkingProjectId: '',
     projects: [],
+    trash: [],
+    xpLedger: [],
+    aiMode: 'offline',
+    mindmapScale: 1,
+    mindmapPanX: 0,
+    mindmapPanY: 0,
+    flowScale: 1,
+    flowPanX: 0,
+    flowPanY: 0,
     activeStampTool: 'NONE',
     settings: createDefaultSettings(),
     result: null,
@@ -318,11 +329,43 @@
     addStickyBtn: document.getElementById('addStickyBtn'),
     tidyCanvasBtn: document.getElementById('tidyCanvasBtn'),
     mindmapSurface: document.getElementById('mindmapSurface'),
+    mindmapPanStage: document.getElementById('mindmapPanStage'),
     mindmapSvg: document.getElementById('mindmapSvg'),
     mindmapNodesLayer: document.getElementById('mindmapNodesLayer'),
+    mmZoomOutBtn: document.getElementById('mmZoomOutBtn'),
+    mmZoomResetBtn: document.getElementById('mmZoomResetBtn'),
+    mmZoomInBtn: document.getElementById('mmZoomInBtn'),
+    mmZoomLabel: document.getElementById('mmZoomLabel'),
     addMindNodeBtn: document.getElementById('addMindNodeBtn'),
     reorgMindmapBtn: document.getElementById('reorgMindmapBtn'),
+    flowchartViewport: document.getElementById('flowchartViewport'),
     flowchartTrack: document.getElementById('flowchartTrack'),
+    flowZoomOutBtn: document.getElementById('flowZoomOutBtn'),
+    flowZoomResetBtn: document.getElementById('flowZoomResetBtn'),
+    flowZoomInBtn: document.getElementById('flowZoomInBtn'),
+    flowZoomLabel: document.getElementById('flowZoomLabel'),
+    undoBtn: document.getElementById('undoBtn'),
+    redoBtn: document.getElementById('redoBtn'),
+    openTrashBtn: document.getElementById('openTrashBtn'),
+    trashNavCount: document.getElementById('trashNavCount'),
+    trashModal: document.getElementById('trashModal'),
+    closeTrashBtn: document.getElementById('closeTrashBtn'),
+    emptyTrashBtn: document.getElementById('emptyTrashBtn'),
+    trashItemsList: document.getElementById('trashItemsList'),
+    reducedMotionToggleBtn: document.getElementById('reducedMotionToggleBtn'),
+    notifPermissionBtn: document.getElementById('notifPermissionBtn'),
+    notifTestBtn: document.getElementById('notifTestBtn'),
+    remRecurrenceSelect: document.getElementById('remRecurrenceSelect'),
+    remDurationSelect: document.getElementById('remDurationSelect'),
+    reminderConflictWarning: document.getElementById('reminderConflictWarning'),
+    notifStatusNote: document.getElementById('notifStatusNote'),
+    megaColorSwatches: document.getElementById('megaColorSwatches'),
+    megaBoardSurfaceBtn: document.getElementById('megaBoardSurfaceBtn'),
+    megaAllColorsBtn: document.getElementById('megaAllColorsBtn'),
+    aiModeBadge: document.getElementById('aiModeBadge'),
+    pwaStatusBanner: document.getElementById('pwaStatusBanner'),
+    pwaStatusText: document.getElementById('pwaStatusText'),
+    pwaUpdateNowBtn: document.getElementById('pwaUpdateNowBtn'),
     copyMermaidBtn: document.getElementById('copyMermaidBtn'),
     addFlowStepBtn: document.getElementById('addFlowStepBtn'),
     resetFlowBtn: document.getElementById('resetFlowBtn'),
@@ -470,7 +513,10 @@
     state.viewMode = 'board';
     state.activeTheme = 'ALL';
     state.activeProjectId = 'ALL';
+    state.currentWorkingProjectId = '';
     state.projects = [];
+    state.trash = [];
+    state.xpLedger = [];
     state.activeStampTool = 'NONE';
     state.settings = createDefaultSettings();
     state.result = null;
@@ -500,7 +546,10 @@
       viewMode: state.viewMode,
       activeTheme: state.activeTheme,
       activeProjectId: state.activeProjectId,
+      currentWorkingProjectId: state.currentWorkingProjectId,
       projects: Array.isArray(state.projects) ? state.projects : [],
+      trash: window.MindfluxTrash?.list ? window.MindfluxTrash.list() : (Array.isArray(state.trash) ? state.trash : []),
+      xpLedger: window.MindfluxXpLedger?.getEntries ? window.MindfluxXpLedger.getEntries() : (Array.isArray(state.xpLedger) ? state.xpLedger : []),
       settings: state.settings,
       result: state.result,
       reminders: state.reminders,
@@ -533,7 +582,16 @@
     state.viewMode = saved.viewMode === 'calendar' ? 'board' : (saved.viewMode || 'board');
     state.activeTheme = saved.activeTheme || 'ALL';
     state.activeProjectId = saved.activeProjectId || 'ALL';
+    state.currentWorkingProjectId = saved.currentWorkingProjectId || '';
     state.projects = Array.isArray(saved.projects) ? saved.projects : [];
+    state.trash = Array.isArray(saved.trash) ? saved.trash : [];
+    state.xpLedger = Array.isArray(saved.xpLedger) ? saved.xpLedger : [];
+    if (window.MindfluxCore?.createXpLedger) {
+      window.MindfluxXpLedger = window.MindfluxCore.createXpLedger(state.xpLedger);
+    }
+    if (window.MindfluxCore?.createTrashStore) {
+      window.MindfluxTrash = window.MindfluxCore.createTrashStore(state.trash);
+    }
     if (saved.settings) {
       const validBgs = new Set(BG_OPTIONS.map((b) => b.id));
       const validTables = new Set(TABLE_OPTIONS.map((t) => t.id));
@@ -559,6 +617,7 @@
         calendarBg: validCalBgs.has(saved.settings.calendarBg) ? saved.settings.calendarBg : 'aurora-pastel',
         scheduleBg: validSchedBgs.has(saved.settings.scheduleBg) ? saved.settings.scheduleBg : 'clean-paper',
         uniformTheme: validUniforms.has(saved.settings.uniformTheme) ? saved.settings.uniformTheme : 'none',
+        reducedMotion: Boolean(saved.settings.reducedMotion),
         season: saved.settings.season || 'auto',
         autoCorrect: saved.settings.autoCorrect !== undefined ? Boolean(saved.settings.autoCorrect) : true,
         ambientTrack: saved.settings.ambientTrack || 'off',
@@ -595,14 +654,24 @@
   function saveState(opts = {}) {
     if (isShowcaseRunning) return;
     try {
+      if (window.MindfluxCore?.ensureCollectionIds) {
+        window.MindfluxCore.ensureCollectionIds(state);
+        window.MindfluxCore.reconcileLinkedRecords(state);
+      }
       if (!opts.skipTimestampBump) {
         state.updatedAt = Date.now();
       }
-      writeStateRaw(serializeStatePayload());
+      const payload = serializeStatePayload();
+      if (!opts.skipHistory && window.MindfluxHistory) {
+        window.MindfluxHistory.push(JSON.stringify(payload));
+      }
+      writeStateRaw(payload);
       if (!opts.skipCloudPush && window.MindfluxSync?.schedulePush) {
         window.MindfluxSync.schedulePush();
       }
-    } catch (_) {}
+    } catch (err) {
+      window.MindfluxTelemetry?.recordError?.(err, 'saveState');
+    }
   }
 
   function loadState() {
@@ -666,8 +735,19 @@
 
   function startSeasonAnimation() {
     const canvas = el.seasonCanvas;
+    if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    const prefersReduced = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      canvas.style.display = 'none';
+      return;
+    }
+
+    let rafId = null;
+    let stopped = false;
 
     function resize() {
       canvas.width = window.innerWidth;
@@ -677,6 +757,10 @@
     window.addEventListener('resize', resize);
 
     function tick(now) {
+      if (stopped || document.hidden) {
+        rafId = null;
+        return;
+      }
       const t = now * 0.001;
       const active = resolveSeason();
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -714,9 +798,23 @@
           ctx.restore();
         }
       }
-      requestAnimationFrame(tick);
+      rafId = requestAnimationFrame(tick);
     }
-    requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(tick);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      } else if (!document.hidden && !stopped && !rafId) {
+        rafId = requestAnimationFrame(tick);
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      stopped = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+    });
   }
 
   function applyAutoCorrect() {
@@ -816,6 +914,15 @@
     document.body.dataset.calendarBg = state.settings.calendarBg || 'aurora-pastel';
     document.body.dataset.scheduleBg = state.settings.scheduleBg || 'clean-paper';
     document.body.dataset.uniformTheme = state.settings.uniformTheme || 'none';
+    document.body.classList.toggle('reduced-motion', Boolean(state.settings.reducedMotion));
+    if (el.reducedMotionToggleBtn) {
+      const rm = Boolean(state.settings.reducedMotion);
+      el.reducedMotionToggleBtn.textContent = rm ? '🪶 REDUCED MOTION: ON' : '🪶 REDUCED MOTION: OFF';
+      el.reducedMotionToggleBtn.className = rm ? 'btn btn-lime btn-sm' : 'btn btn-cream btn-sm';
+    }
+    if (el.aiModeBadge) {
+      el.aiModeBadge.textContent = state.aiMode === 'ai' ? '🤖 AI ENGINE ACTIVE' : '📴 OFFLINE AI READY';
+    }
     applyAutoCorrect();
     updateAmbientButton();
     if (el.openTableSettingsBtn) {
@@ -826,22 +933,70 @@
       const brd = BOARD_OPTIONS.find((b) => b.id === (state.settings.board || 'whiteboard')) || BOARD_OPTIONS[0];
       el.openBoardSettingsBtn.textContent = `${brd.label.toUpperCase()} • CHANGE`;
     }
+    if (el.megaBoardSurfaceBtn) {
+      const isChalk = (state.settings.board || 'whiteboard') === 'chalkboard';
+      el.megaBoardSurfaceBtn.textContent = isChalk ? '🟩 Chalkboard' : '🪧 Whiteboard';
+    }
     AudioFX.setEnabled(state.soundEnabled);
     renderSeasonCap();
     renderColorLegend();
+    renderMegaBoardColors();
   }
+
+  function renderMegaBoardColors() {
+    if (!el.megaColorSwatches) return;
+    const curUni = state.settings.uniformTheme || 'none';
+    el.megaColorSwatches.innerHTML = UNIFORM_THEME_OPTIONS.map((u) => {
+      const shortName = u.label.replace(' Uniform', '').replace(' (Default)', '');
+      return `
+        <button type="button" class="mega-swatch-btn ${curUni === u.id ? 'active' : ''}" data-mega-theme="${escapeHtml(u.id)}" style="background:${escapeHtml(u.swatch)};">
+          ${escapeHtml(shortName)}
+        </button>
+      `;
+    }).join('');
+    el.megaColorSwatches.querySelectorAll('[data-mega-theme]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        AudioFX.playSelect();
+        state.settings.uniformTheme = btn.dataset.megaTheme || 'none';
+        applyAppearance();
+        saveState();
+        renderAll();
+        const chosen = UNIFORM_THEME_OPTIONS.find((u) => u.id === state.settings.uniformTheme);
+        showToast(`🎨 Mega Board theme: ${chosen ? chosen.label : state.settings.uniformTheme}`);
+      });
+    });
+  }
+
+  const PASTEL_CATEGORY_CYCLE = ['#DCEEFF', '#EDE9FE', '#FFEAD5', '#DDF7EA', '#FEF6D8', '#FCE7F3', '#E0F7FA', '#FCE8D5'];
 
   function renderColorLegend() {
     el.colorLegendStrip.innerHTML = Object.entries(Engine.DEFAULT_CATEGORY_COLORS)
       .map(([catId, meta]) => {
         const hex = getCategoryColor(catId);
         const accent = getCategoryAccent(catId);
-        return `<span class="legend-chip" style="background:${escapeHtml(hex)}; border-left:5px solid ${escapeHtml(accent)};">
+        return `<button type="button" class="legend-chip" data-legend-cat="${escapeHtml(catId)}" style="background:${escapeHtml(hex)}; border-left:5px solid ${escapeHtml(accent)};" title="Click to cycle ${escapeHtml(meta.label)} color">
           <span class="legend-swatch" style="background:${escapeHtml(accent)}"></span>
           ${escapeHtml(meta.label.split(' ')[0])}
-        </span>`;
+        </button>`;
       })
       .join('');
+    el.colorLegendStrip.querySelectorAll('[data-legend-cat]').forEach((chip) => {
+      chip.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const catId = chip.dataset.legendCat;
+        if (!catId) return;
+        AudioFX.playSelect();
+        state.settings.uniformTheme = 'none';
+        const cur = String(state.settings.categoryColors?.[catId] || '').toUpperCase();
+        const idx = PASTEL_CATEGORY_CYCLE.findIndex((c) => c.toUpperCase() === cur);
+        const nextColor = PASTEL_CATEGORY_CYCLE[(idx + 1) % PASTEL_CATEGORY_CYCLE.length];
+        state.settings.categoryColors[catId] = nextColor;
+        applyAppearance();
+        saveState();
+        renderAll();
+        showToast(`🎨 Changed ${getCategoryLabel(catId)} color to ${nextColor}`);
+      });
+    });
   }
 
   function updateWordCounter() {
@@ -885,6 +1040,121 @@
     }
   }
 
+  function awardXpOnce(eventKey, points, reason) {
+    const val = Math.max(0, Math.round(Number(points) || 0));
+    if (!val) return false;
+    if (eventKey && window.MindfluxXpLedger) {
+      const res = window.MindfluxXpLedger.awardOnce(eventKey, val, reason || eventKey);
+      if (!res.awarded) return false;
+      state.xpLedger = window.MindfluxXpLedger.getEntries();
+    }
+    state.xp += val;
+    return true;
+  }
+
+  function buildDiagramSnapshot(res) {
+    if (!res || typeof res !== 'object') return null;
+    return {
+      hooks: Array.isArray(res.hooks) ? res.hooks.slice(0, 12) : [],
+      parking: Array.isArray(res.parking) ? res.parking.slice(0, 12) : [],
+      themes: Array.isArray(res.themes) ? res.themes.slice(0, 8) : [],
+      keywords: Array.isArray(res.keywords) ? res.keywords.slice(0, 10) : [],
+      mindmapNodes: Array.isArray(res.mindmapNodes) ? res.mindmapNodes.slice(0, 60) : [],
+      flowchartSteps: Array.isArray(res.flowchartSteps) ? res.flowchartSteps.slice(0, 25) : [],
+      microSprint: res.microSprint || null,
+      stats: res.stats || { fragments: 0, clarityScore: 70, quickWins: 0 },
+    };
+  }
+
+  function saveCurrentWorkspaceToProject() {
+    const pid = state.currentWorkingProjectId;
+    if (!pid) return;
+    const proj = getProjectById(pid);
+    if (!proj) return;
+    if (el.dumpInput?.value?.trim()) proj.savedDump = el.dumpInput.value.trim();
+    else if (state.rawText) proj.savedDump = state.rawText;
+    if (state.result) proj.diagramSnapshot = buildDiagramSnapshot(state.result);
+    proj.updatedAt = Date.now();
+  }
+
+  function deriveProjectTitle(rawText, topAction) {
+    const firstLine = (topAction?.title || String(rawText || '').split('\n')[0] || '').trim();
+    const cleaned = firstLine.replace(/[^\w\s&'-]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!cleaned) return 'Started Project';
+    return cleaned.length > 32 ? `${cleaned.slice(0, 29).trim()}...` : cleaned;
+  }
+
+  function ensureStartedProjectForDump(rawText, topAction, explicitProjectId) {
+    if (!Array.isArray(state.projects)) state.projects = [];
+    if (explicitProjectId) {
+      const existing = getProjectById(explicitProjectId);
+      if (existing) {
+        existing.savedDump = rawText;
+        existing.status = 'in_progress';
+        existing.updatedAt = Date.now();
+        return existing;
+      }
+    }
+    const derivedName = deriveProjectTitle(rawText, topAction);
+    const normDerived = normKey(derivedName);
+    const matching = state.projects.find((p) => normKey(p.name) === normDerived && p.status !== 'completed');
+    if (matching) {
+      matching.savedDump = rawText;
+      matching.status = 'in_progress';
+      matching.updatedAt = Date.now();
+      return matching;
+    }
+    const PROJECT_TINTS = ['#EDE9FE', '#DCEEFF', '#DDF7EA', '#FFEAD5', '#FEF6D8', '#FCE7F3'];
+    const catId = topAction?.theme?.id || 'BUILD';
+    const created = {
+      id: Engine.uid('proj'),
+      name: derivedName,
+      emoji: Engine.smartEmoji(derivedName, catId) || '🚀',
+      color: PROJECT_TINTS[state.projects.length % PROJECT_TINTS.length],
+      dueDate: String(el.playgroundDateInput?.value || '').trim(),
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      status: 'in_progress',
+      autoSaved: true,
+      savedDump: rawText,
+      diagramSnapshot: null,
+    };
+    state.projects.unshift(created);
+    return created;
+  }
+
+  function hopBackIntoProject(projectId) {
+    const proj = getProjectById(projectId);
+    if (!proj) return;
+    saveCurrentWorkspaceToProject();
+    AudioFX.playSelect();
+    state.currentWorkingProjectId = proj.id;
+    state.activeProjectId = proj.id;
+    if (el.playgroundProjectSelect) el.playgroundProjectSelect.value = proj.id;
+    if (el.noteProjectSelect) el.noteProjectSelect.value = proj.id;
+    if (proj.savedDump && el.dumpInput) {
+      el.dumpInput.value = proj.savedDump;
+      state.rawText = proj.savedDump;
+      updateWordCounter();
+    }
+    const existingActions = (state.result && Array.isArray(state.result.actions)) ? state.result.actions : [];
+    if (proj.diagramSnapshot) {
+      state.result = {
+        ...proj.diagramSnapshot,
+        actions: existingActions,
+      };
+    } else if (proj.savedDump) {
+      const fresh = Engine.synthesize(proj.savedDump);
+      fresh.actions = existingActions;
+      state.result = fresh;
+    }
+    state.viewMode = 'board';
+    saveState();
+    renderAll();
+    document.getElementById('boardWorkspacePane')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    showToast(`🚀 Hopped back into "${proj.emoji || '📁'} ${proj.name}"!`);
+  }
+
   function runPress() {
     const text = el.dumpInput.value.trim();
     if (!text) {
@@ -900,16 +1170,62 @@
     el.pressConsole.classList.add('slam');
     setTimeout(() => el.pressBtn.classList.remove('pressing'), 180);
 
+    // Preserve previous active project's snapshot and any incomplete project tasks before synthesizing new dump
+    saveCurrentWorkspaceToProject();
+    const prevIncompleteActions = (state.result && Array.isArray(state.result.actions))
+      ? state.result.actions.filter((a) => !a.done && !a.archived && a.projectId)
+      : [];
+
     state.rawText = text;
-    state.result = Engine.synthesize(text);
+    const synthStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const synthesized = Engine.synthesize(text);
+    const structured = window.MindfluxCore?.analyzePromptStructured
+      ? window.MindfluxCore.analyzePromptStructured(text, new Date())
+      : null;
+
     const pickedDateKey = String(el.playgroundDateInput?.value || '').trim();
-    const pickedProjectId = String(el.playgroundProjectSelect?.value || '').trim();
-    if (Array.isArray(state.result.actions)) {
-      state.result.actions.forEach((a) => {
-        if (pickedDateKey) a.scheduledDate = pickedDateKey;
-        if (pickedProjectId) a.projectId = pickedProjectId;
+    const explicitProjId = String(el.playgroundProjectSelect?.value || '').trim();
+    const targetProject = ensureStartedProjectForDump(text, synthesized.actions?.[0], explicitProjId);
+    const targetProjectId = targetProject.id;
+    state.currentWorkingProjectId = targetProjectId;
+    if (el.playgroundProjectSelect) el.playgroundProjectSelect.value = targetProjectId;
+
+    // Extract multi-intent reminders with typo tolerance & exact time from MindfluxCore
+    if (structured && Array.isArray(structured.reminders)) {
+      structured.reminders.forEach((r) => {
+        if (r.dueAt) {
+          addReminderRecord({
+            emoji: '⏰',
+            title: r.title,
+            note: '',
+            dueAt: new Date(r.dueAt),
+            recurrence: r.recurrence || null,
+          });
+        }
       });
     }
+
+    if (Array.isArray(synthesized.actions)) {
+      synthesized.actions.forEach((a) => {
+        if (pickedDateKey) a.scheduledDate = pickedDateKey;
+        a.projectId = targetProjectId;
+        a.updatedAt = Date.now();
+      });
+    }
+
+    // Merge incomplete actions from other projects so they remain accessible across switches
+    const otherProjActions = prevIncompleteActions.filter((a) => a.projectId !== targetProjectId);
+    synthesized.actions = [...(synthesized.actions || []), ...otherProjActions];
+
+    targetProject.diagramSnapshot = buildDiagramSnapshot(synthesized);
+    targetProject.status = 'in_progress';
+    targetProject.updatedAt = Date.now();
+
+    state.result = synthesized;
+    state.aiMode = 'offline';
+    const parseMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - synthStart;
+    window.MindfluxTelemetry?.recordPerf?.('runPress_synthesize', parseMs);
+
     state.pressCount += 1;
     state.xp += 10;
     recordActivity('press', text.split('\n')[0]);
@@ -922,7 +1238,7 @@
     resetTimer();
     let createdStickyId = null;
     if (state.fluxSaveMode === 'sticky') {
-      const topAct = state.result.actions[0];
+      const topAct = state.result.actions.find((a) => a.projectId === targetProjectId) || state.result.actions[0];
       const title = (topAct && topAct.title) || text.split('\n')[0];
       const catId = (topAct && topAct.theme && topAct.theme.id) || 'IDEA';
       const k = normKey(title);
@@ -943,14 +1259,14 @@
         isPriority: false,
         isBigNote: false,
         scheduledDate: pickedDateKey || undefined,
-        projectId: pickedProjectId || undefined,
+        projectId: targetProjectId,
         done: false,
       });
       state.xp += 5;
     } else if (state.fluxSaveMode === 'priority') {
-      const topAct = state.result.actions[0];
+      const topAct = state.result.actions.find((a) => a.projectId === targetProjectId) || state.result.actions[0];
       const title = (topAct && topAct.title) || text.split('\n')[0];
-      const bodyLines = state.result.actions.slice(1, 4).map((a) => `• ${a.title}`).join('\n');
+      const bodyLines = state.result.actions.filter((a) => a.projectId === targetProjectId).slice(1, 4).map((a) => `• ${a.title}`).join('\n');
       const catId = (topAct && topAct.theme && topAct.theme.id) || 'BUILD';
       const k = normKey(title);
       if (k && state.stickies.some((s) => Boolean(s.isBigNote) && normKey(s.text) === k)) {
@@ -970,10 +1286,20 @@
         isPriority: true,
         isBigNote: true,
         scheduledDate: pickedDateKey || undefined,
-        projectId: pickedProjectId || undefined,
+        projectId: targetProjectId,
         done: false,
       });
       state.xp += 5;
+    }
+
+    // Non-blocking background cloud AI enhancement if server proxy exists
+    if (window.MindfluxCloud?.analyzePromptWithAi) {
+      window.MindfluxCloud.analyzePromptWithAi(text).then((aiRes) => {
+        if (aiRes && aiRes.mode === 'ai') {
+          state.aiMode = 'ai';
+          applyAppearance();
+        }
+      }).catch(() => {});
     }
 
     const createdActionIds = (state.result.actions || []).map((a) => a.id);
@@ -1141,7 +1467,7 @@
     });
     reorganizeMindmap(true);
     state.twistDaily = { dateKey: tk, count: usedToday + 1 };
-    state.xp += 1;
+    awardXpOnce(`twist_${tk}_${usedToday + 1}`, 1, 'Surprise Twist');
     saveState();
     renderAll();
     showToast(`${twist.emoji} Surprise Twist added (+1 XP · ${usedToday + 1}/5 today)!`);
@@ -1305,10 +1631,16 @@
 
   function deleteAction(actionId) {
     if (!state.result) return;
-    AudioFX.playClick();
+    AudioFX.playUncheck();
+    const target = state.result.actions.find((a) => a.id === actionId);
+    if (target && window.MindfluxTrash) {
+      window.MindfluxTrash.add('mission', target);
+      state.trash = window.MindfluxTrash.list();
+    }
     state.result.actions = state.result.actions.filter((a) => a.id !== actionId);
     saveState();
     renderAll();
+    showToast('🗑️ Mission moved to Recoverable Trash');
   }
 
   function toggleHookStamp(hookId) {
@@ -1574,59 +1906,75 @@
   }
 
   function deleteProjectGroup(projectId) {
+    const removed = getProjectById(projectId);
+    if (removed && window.MindfluxTrash) {
+      window.MindfluxTrash.add('project', removed);
+      state.trash = window.MindfluxTrash.list();
+    }
     state.projects = (state.projects || []).filter((p) => p.id !== projectId);
     (state.stickies || []).forEach((s) => { if (s.projectId === projectId) delete s.projectId; });
     if (state.result && Array.isArray(state.result.actions)) {
       state.result.actions.forEach((a) => { if (a.projectId === projectId) delete a.projectId; });
     }
     if (state.activeProjectId === projectId) state.activeProjectId = 'ALL';
+    if (state.currentWorkingProjectId === projectId) state.currentWorkingProjectId = '';
     saveState();
     renderAll();
-    showToast('🗑️ Project group removed');
+    showToast('🗑️ Project group moved to Recoverable Trash');
   }
 
   function syncProjectSelects() {
     const projects = state.projects || [];
-    const optionsHtml = `<option value="">📁 No Project Group</option>${projects.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.emoji || '📁')} ${escapeHtml(p.name)}</option>`).join('')}`;
-    [el.playgroundProjectSelect, el.noteProjectSelect].forEach((sel) => {
-      if (!sel) return;
-      const prev = sel.value;
-      sel.innerHTML = optionsHtml;
-      if (prev && projects.some((p) => p.id === prev)) {
-        sel.value = prev;
-      } else if (state.activeProjectId !== 'ALL' && projects.some((p) => p.id === state.activeProjectId)) {
-        sel.value = state.activeProjectId;
+    const playgroundOpts = `<option value="">✨ Auto-Save Project</option>${projects.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.emoji || '📁')} ${escapeHtml(p.name)}</option>`).join('')}`;
+    const noteOpts = `<option value="">📁 No Project Group</option>${projects.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.emoji || '📁')} ${escapeHtml(p.name)}</option>`).join('')}`;
+    if (el.playgroundProjectSelect) {
+      const prev = el.playgroundProjectSelect.value;
+      el.playgroundProjectSelect.innerHTML = playgroundOpts;
+      if (prev && projects.some((p) => p.id === prev)) el.playgroundProjectSelect.value = prev;
+      else if (state.currentWorkingProjectId && projects.some((p) => p.id === state.currentWorkingProjectId)) {
+        el.playgroundProjectSelect.value = state.currentWorkingProjectId;
       }
-    });
+    }
+    if (el.noteProjectSelect) {
+      const prev = el.noteProjectSelect.value;
+      el.noteProjectSelect.innerHTML = noteOpts;
+      if (prev && projects.some((p) => p.id === prev)) el.noteProjectSelect.value = prev;
+      else if (state.activeProjectId !== 'ALL' && projects.some((p) => p.id === state.activeProjectId)) {
+        el.noteProjectSelect.value = state.activeProjectId;
+      }
+    }
   }
 
   function renderProjectsBar() {
     if (!el.projectPillsRow) return;
     const projects = state.projects || [];
     const allActive = state.activeProjectId === 'ALL';
-    let html = `<button type="button" class="proj-pill ${allActive ? 'is-active' : ''}" data-proj-filter="ALL">🌈 ALL PROJECTS</button>`;
+    let html = `<button type="button" class="proj-pill ${allActive ? 'active' : ''}" data-proj-filter="ALL">🌈 ALL PROJECTS</button>`;
     projects.forEach((p) => {
       const tasks = collectProjectTasks(p.id);
       const done = tasks.filter((t) => t.done).length;
+      const isComplete = tasks.length > 0 && done === tasks.length;
+      p.status = isComplete ? 'completed' : 'in_progress';
       const active = state.activeProjectId === p.id;
       const countTxt = tasks.length ? `${done}/${tasks.length}` : '0';
-      html += `<button type="button" class="proj-pill ${active ? 'is-active' : ''}" data-proj-filter="${escapeHtml(p.id)}" style="--proj-tint:${escapeHtml(p.color || '#EDE9FE')};">${escapeHtml(p.emoji || '📁')} ${escapeHtml(p.name)} <span class="proj-pill-count">${countTxt}</span></button>`;
+      const iconTag = isComplete ? '✅' : '🚧';
+      html += `<button type="button" class="proj-pill ${active ? 'active' : ''}" data-proj-filter="${escapeHtml(p.id)}" style="background:${escapeHtml(p.color || '#EDE9FE')};">${escapeHtml(p.emoji || '📁')} ${escapeHtml(p.name)} <span class="proj-count-chip">${iconTag} ${countTxt}</span></button>`;
     });
     if (!projects.length) {
-      html += `<span class="mono-meta" style="padding:2px 6px;">Group tasks by subject or goal! Click <b>+ NEW PROJECT</b> →</span>`;
+      html += `<span class="mono-meta" style="padding:2px 6px;">Started &amp; incomplete ideas auto-save here so you can hop back anytime!</span>`;
     }
     el.projectPillsRow.innerHTML = html;
     el.projectPillsRow.querySelectorAll('[data-proj-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        AudioFX.playClick();
+        AudioFX.playSelect();
         const pid = btn.dataset.projFilter || 'ALL';
-        state.activeProjectId = pid;
-        if (pid !== 'ALL') {
-          if (el.playgroundProjectSelect) el.playgroundProjectSelect.value = pid;
-          if (el.noteProjectSelect) el.noteProjectSelect.value = pid;
+        if (pid === 'ALL') {
+          state.activeProjectId = 'ALL';
+          saveState();
+          renderAll();
+        } else {
+          hopBackIntoProject(pid);
         }
-        saveState();
-        renderAll();
       });
     });
   }
@@ -1634,22 +1982,53 @@
   function renderProjectsView() {
     if (!el.projectsCardsGrid) return;
     const projects = state.projects || [];
+    const unassignedOpen = [
+      ...((state.result && state.result.actions) || []).filter((a) => !a.archived && !a.done && !a.projectId).map((a) => ({ kind: 'mission', id: a.id, title: a.title })),
+      ...(state.stickies || []).filter((s) => !s.done && !s.projectId && !s.linkedActionId).map((s) => ({ kind: 'sticky', id: s.id, title: s.text })),
+    ];
+
+    const incompleteCount = projects.filter((p) => {
+      const ts = collectProjectTasks(p.id);
+      return ts.length === 0 || ts.some((t) => !t.done);
+    }).length;
     if (el.projectsViewMeta) {
-      el.projectsViewMeta.textContent = `${projects.length} project group${projects.length === 1 ? '' : 's'} — tasks sync with Calendar & Mega Board!`;
+      el.projectsViewMeta.textContent = `${projects.length} saved project${projects.length === 1 ? '' : 's'} (${incompleteCount} active/incomplete) — hop back into any project anytime!`;
     }
-    if (!projects.length) {
+    if (!projects.length && !unassignedOpen.length) {
       el.projectsCardsGrid.innerHTML = `
         <div class="col-empty-note" style="grid-column:1/-1; padding:26px;">
-          📁 No Project Groups yet! Click <b>+ NEW PROJECT</b> above to group Homework, Tests, Science Fairs, or Big Ideas together.
+          📁 No Project Groups yet! Type an idea in Idea Playground and hit <b>FLUX IT!</b> or click <b>+ NEW PROJECT</b> above — every started project auto-saves right here.
         </div>`;
       return;
     }
 
-    el.projectsCardsGrid.innerHTML = projects.map((p) => {
+    const unassignedBanner = unassignedOpen.length
+      ? `
+        <article class="project-group-card" style="background:#FEF6D8; grid-column:1/-1;">
+          <div class="project-card-head">
+            <div>
+              <h3 class="project-card-title">⏳ Unassigned Incomplete Tasks (${unassignedOpen.length})</h3>
+              <p class="mono-meta" style="margin:4px 0 0;">Turn these unfinished quests into a saved Project Group so nothing gets lost!</p>
+            </div>
+            <button type="button" id="saveUnassignedAsProjectBtn" class="btn btn-lime btn-xs">💾 SAVE AS PROJECT</button>
+          </div>
+        </article>
+      `
+      : '';
+
+    const projSwatches = ['#EDE9FE', '#DCEEFF', '#DDF7EA', '#FFEAD5', '#FEF6D8', '#FCE7F3'];
+    el.projectsCardsGrid.innerHTML = unassignedBanner + projects.map((p) => {
       const tasks = collectProjectTasks(p.id);
       const done = tasks.filter((t) => t.done).length;
       const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+      const isComplete = tasks.length > 0 && done === tasks.length;
       const dueBadge = p.dueDate ? `<span class="badge-brutal">📅 Due ${escapeHtml(formatUserDate(p.dueDate))}</span>` : '';
+      const statusBadge = isComplete
+        ? '<span class="badge-brutal badge-lime">✅ COMPLETED</span>'
+        : '<span class="badge-brutal" style="background:#FFEAD5;">🚧 INCOMPLETE / ACTIVE</span>';
+      const colorDots = projSwatches.map((hex) => `
+        <button type="button" class="project-color-dot ${(p.color || '').toUpperCase() === hex ? 'active' : ''}" data-proj-color="${escapeHtml(p.id)}" data-color-hex="${escapeHtml(hex)}" style="background:${hex};" title="Change project color"></button>
+      `).join('');
       const tasksHtml = tasks.length
         ? tasks.map((t) => `
           <div class="project-item-row ${t.done ? 'is-done' : ''}">
@@ -1658,21 +2037,24 @@
             ${t.dateKey ? `<span class="mono-meta">${escapeHtml(formatUserDate(t.dateKey))}</span>` : ''}
           </div>
         `).join('')
-        : '<div class="col-empty-note" style="padding:10px;">No tasks in this project yet — add one below!</div>';
+        : '<div class="col-empty-note" style="padding:10px;">Started project draft saved — add tasks or hit Hop Back In!</div>';
 
       return `
-        <article class="project-group-card" style="--proj-tint:${escapeHtml(p.color || '#EDE9FE')};">
+        <article class="project-group-card" style="background:${escapeHtml(p.color || '#EDE9FE')};">
           <div class="project-card-head">
             <div>
-              <span class="project-card-badge">${escapeHtml(p.emoji || '📁')} ${escapeHtml(p.name)}</span>
+              <h3 class="project-card-title">${escapeHtml(p.emoji || '📁')} ${escapeHtml(p.name)}</h3>
               <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:6px;">
+                ${statusBadge}
                 <span class="badge-brutal" style="background:#fff;">${done}/${tasks.length} Done (${pct}%)</span>
                 ${dueBadge}
               </div>
+              <div class="project-color-dots" style="margin-top:6px;">${colorDots}</div>
             </div>
-            <div style="display:flex; gap:6px;">
-              <button type="button" class="mini-btn" data-proj-focus="${escapeHtml(p.id)}" title="Filter workspace to this project">🔍 FOCUS</button>
-              <button type="button" class="mini-btn" data-proj-del="${escapeHtml(p.id)}" title="Delete project">🗑️</button>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-lime btn-xs" data-proj-hop="${escapeHtml(p.id)}" title="Hop right back into this project">🚀 HOP IN</button>
+              <button type="button" class="mini-btn" data-proj-focus="${escapeHtml(p.id)}" title="Filter workspace to this project">🔍</button>
+              <button type="button" class="mini-btn" data-proj-del="${escapeHtml(p.id)}" title="Move project to Trash">🗑️</button>
             </div>
           </div>
           <div class="project-card-progress"><div class="project-card-progress-fill" style="width:${pct}%;"></div></div>
@@ -1685,6 +2067,40 @@
       `;
     }).join('');
 
+    document.getElementById('saveUnassignedAsProjectBtn')?.addEventListener('click', () => {
+      AudioFX.playVictory();
+      const firstTitle = unassignedOpen[0]?.title || 'Saved Incomplete Quests';
+      const p = createProjectGroup({ name: firstTitle.slice(0, 32), emoji: '🚧', color: '#FEF6D8', dueDate: '' });
+      if (!p) return;
+      unassignedOpen.forEach((u) => {
+        if (u.kind === 'mission') {
+          const act = state.result?.actions?.find((a) => a.id === u.id);
+          if (act) act.projectId = p.id;
+        } else {
+          const st = state.stickies.find((s) => s.id === u.id);
+          if (st) st.projectId = p.id;
+        }
+      });
+      saveState();
+      renderAll();
+    });
+
+    el.projectsCardsGrid.querySelectorAll('[data-proj-hop]').forEach((btn) => {
+      btn.addEventListener('click', () => hopBackIntoProject(btn.dataset.projHop));
+    });
+
+    el.projectsCardsGrid.querySelectorAll('[data-proj-color]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = getProjectById(btn.dataset.projColor);
+        if (!p) return;
+        AudioFX.playSelect();
+        p.color = btn.dataset.colorHex || '#EDE9FE';
+        p.updatedAt = Date.now();
+        saveState();
+        renderAll();
+      });
+    });
+
     el.projectsCardsGrid.querySelectorAll('[data-proj-task-toggle]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.projTaskToggle;
@@ -1695,7 +2111,7 @@
 
     el.projectsCardsGrid.querySelectorAll('[data-proj-focus]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        AudioFX.playClick();
+        AudioFX.playSelect();
         state.activeProjectId = btn.dataset.projFocus || 'ALL';
         state.viewMode = 'board';
         saveState();
@@ -2285,8 +2701,9 @@
       });
       nodeEl.addEventListener('pointermove', (e) => {
         if (!dragging) return;
-        node.x = Math.max(16, ox + (e.clientX - sx));
-        node.y = Math.max(16, oy + (e.clientY - sy));
+        const sc = state.mindmapScale || 1;
+        node.x = Math.max(16, ox + (e.clientX - sx) / sc);
+        node.y = Math.max(16, oy + (e.clientY - sy) / sc);
         nodeEl.style.left = `${node.x}px`;
         nodeEl.style.top = `${node.y}px`;
         drawMindmapEdges(nodes);
@@ -2887,7 +3304,55 @@
     });
   }
 
-  function addReminderRecord({ emoji = '⏰', title, note = '', dueAt }) {
+  async function dispatchWebNotification(rem, body) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const tag = `mf_rem_${rem.id}_${rem.dueAt || ''}`;
+    try {
+      const reg = navigator.serviceWorker ? await navigator.serviceWorker.getRegistration() : null;
+      if (reg && typeof reg.showNotification === 'function') {
+        await reg.showNotification(`${rem.emoji || '⏰'} MindFlux Reminder`, { body, tag, renotify: false });
+        window.MindfluxTelemetry?.recordNotification?.(true, `SW Notification sent: ${rem.title}`);
+        return;
+      }
+      new Notification(`${rem.emoji || '⏰'} MindFlux Reminder`, { body, tag });
+      window.MindfluxTelemetry?.recordNotification?.(true, `Web Notification sent: ${rem.title}`);
+    } catch (err) {
+      window.MindfluxTelemetry?.recordNotification?.(false, err?.message || 'Notification dispatch failed');
+    }
+  }
+
+  function sweepDueReminders() {
+    const now = Date.now();
+    let changed = false;
+    (state.reminders || []).forEach((rem) => {
+      if (!rem || rem.done) return;
+      const dueMs = new Date(rem.dueAt).getTime();
+      if (!Number.isFinite(dueMs) || dueMs > now) return;
+      if (rem.notifiedAt && rem.notifiedAt >= dueMs) return;
+      rem.notifiedAt = now;
+      changed = true;
+      AudioFX.playVictory();
+      const body = rem.note ? `${rem.title} — ${rem.note}` : rem.title;
+      showToast(`🔔 Reminder (${formatExactDateTime(rem.dueAt)}): ${body}`);
+      dispatchWebNotification(rem, body);
+    });
+    if (changed) saveState({ skipHistory: true });
+  }
+
+  function snoozeReminder(remId, minutes) {
+    const rem = state.reminders.find((r) => r.id === remId);
+    if (!rem) return;
+    const nextMs = Math.max(Date.now(), new Date(rem.dueAt).getTime()) + minutes * 60000;
+    rem.dueAt = new Date(nextMs).toISOString();
+    rem.notifiedAt = null;
+    rem.updatedAt = Date.now();
+    AudioFX.playPop();
+    saveState();
+    renderAll();
+    showToast(`😴 Snoozed "${rem.title}" until ${formatExactDateTime(rem.dueAt)}`);
+  }
+
+  function addReminderRecord({ emoji = '⏰', title, note = '', dueAt, recurrence = null, durationMinutes = 30 }) {
     const cleanTitle = String(title || '').trim();
     if (!cleanTitle) return { added: false, duplicate: false };
     const dueIso = dueAt instanceof Date ? dueAt.toISOString() : new Date(dueAt || Date.now() + 3600000).toISOString();
@@ -2900,22 +3365,41 @@
       title: cleanTitle,
       note: String(note || '').trim(),
       dueAt: dueIso,
+      recurrence: recurrence || null,
+      durationMinutes: Math.max(5, Number(durationMinutes) || 30),
+      notifiedAt: null,
       done: false,
+      updatedAt: Date.now(),
     };
+
+    const conflicts = window.MindfluxCore?.detectConflicts
+      ? window.MindfluxCore.detectConflicts([...(state.reminders || []), rem]).filter((c) => c.a.id === rem.id || c.b.id === rem.id)
+      : [];
     state.reminders.unshift(rem);
-    const ms = Math.max(5000, new Date(dueIso).getTime() - Date.now());
-    if (ms <= 24 * 60 * 60 * 1000) {
-      setTimeout(() => {
-        const stillActive = state.reminders.find((x) => x.id === rem.id && !x.done);
-        if (!stillActive) return;
-        AudioFX.playVictory();
-        const body = rem.note ? `${rem.title} — ${rem.note}` : rem.title;
-        showToast(`🔔 Reminder (${formatExactDateTime(rem.dueAt)}): ${body}`);
-        if ('Notification' in window && Notification.permission === 'granted') {
-          new Notification(`${rem.emoji} Mindflux Reminder`, { body });
-        }
-      }, ms);
+
+    if (conflicts.length && el.reminderConflictWarning && window.MindfluxCore?.suggestTimeSlots) {
+      const dk = window.MindfluxCore.toLocalDateKey(rem.dueAt);
+      const slots = window.MindfluxCore.suggestTimeSlots(dk, rem.durationMinutes, state.reminders);
+      const btns = slots.map((iso) => `<button type="button" class="mini-btn" data-slot-rem="${escapeHtml(rem.id)}" data-slot-iso="${escapeHtml(iso)}">${escapeHtml(formatExactDateTime(iso))}</button>`).join('');
+      el.reminderConflictWarning.classList.remove('hidden');
+      el.reminderConflictWarning.innerHTML = `<strong>⚠️ Overlaps "${escapeHtml(conflicts[0].a.id === rem.id ? conflicts[0].b.title : conflicts[0].a.title)}"</strong> — Move to free slot: ${btns}`;
+      el.reminderConflictWarning.querySelectorAll('[data-slot-iso]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const target = state.reminders.find((x) => x.id === b.dataset.slotRem);
+          if (target) {
+            target.dueAt = b.dataset.slotIso;
+            target.notifiedAt = null;
+            el.reminderConflictWarning.classList.add('hidden');
+            saveState();
+            renderAll();
+            showToast(`⏰ Moved "${target.title}" to ${formatExactDateTime(target.dueAt)}`);
+          }
+        });
+      });
+    } else if (el.reminderConflictWarning) {
+      el.reminderConflictWarning.classList.add('hidden');
     }
+
     if ('Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission().catch(() => {});
     }
@@ -3167,9 +3651,20 @@
       return new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime();
     });
 
+    if (el.notifStatusNote) {
+      const perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+      el.notifStatusNote.textContent = perm === 'granted'
+        ? '🔔 Browser alerts ON (fires while browser/PWA runs — no closed-app push server).'
+        : (perm === 'denied'
+          ? '🔕 Browser alerts blocked in browser settings — in-app toast & chimes still active.'
+          : '💡 Tip: Click "Enable Alerts" in Colors & Room settings for desktop/PWA notifications.');
+    }
+
     el.remindersList.innerHTML = sortedReminders.map((rem) => {
       const exactText = formatExactDateTime(rem.dueAt);
       const isPast = !rem.done && new Date(rem.dueAt).getTime() < Date.now();
+      const recBadge = rem.recurrence ? `<span class="badge-brutal" style="background:#EDE9FE;">🔁 ${escapeHtml(rem.recurrence)}</span>` : '';
+      const overdueTag = isPast ? '<span class="badge-brutal badge-coral">⚠️ OVERDUE</span>' : '';
       return `
         <article class="reminder-card ${rem.done ? 'done' : ''} ${isPast ? 'overdue' : ''}" data-rem-id="${rem.id}">
           <button type="button" class="reminder-check-btn ${rem.done ? 'checked' : ''}" data-rem-toggle="${rem.id}" aria-label="Toggle reminder done">
@@ -3179,12 +3674,16 @@
             <div class="reminder-title-row">
               <span class="reminder-title">${escapeHtml(rem.emoji || '⏰')} ${escapeHtml(rem.title)}</span>
               <span class="reminder-time-badge ${isPast ? 'overdue' : ''}">🗓️ ${escapeHtml(exactText)}</span>
+              ${overdueTag}
+              ${recBadge}
             </div>
             ${rem.note ? `<div class="reminder-note">${escapeHtml(rem.note)}</div>` : ''}
           </div>
           <div class="reminder-actions">
+            ${!rem.done ? `<button type="button" class="mini-btn" data-rem-snooze="${rem.id}:15" title="Snooze 15 min">😴 +15m</button>` : ''}
+            ${isPast ? `<button type="button" class="mini-btn" data-rem-snooze="${rem.id}:1440" title="Snooze to Tomorrow">🌅 +1d</button>` : ''}
             <button type="button" class="mini-btn" data-rem-copy="${rem.id}" title="Copy reminder">📋</button>
-            <button type="button" class="mini-btn mini-btn-danger" data-rem-del="${rem.id}" title="Remove reminder">✕</button>
+            <button type="button" class="mini-btn mini-btn-danger" data-rem-del="${rem.id}" title="Move to Trash">✕</button>
           </div>
         </article>
       `;
@@ -3195,10 +3694,40 @@
         const rem = state.reminders.find((r) => r.id === btn.dataset.remToggle);
         if (!rem) return;
         rem.done = !rem.done;
-        AudioFX.playPop();
-        if (rem.done) state.xp += 10;
+        rem.updatedAt = Date.now();
+        if (rem.done) {
+          AudioFX.playPop();
+          awardXpOnce(`rem_done:${rem.id}`, 10, `Reminder done: ${rem.title}`);
+          if (rem.recurrence && window.MindfluxCore?.computeNextRecurrence) {
+            const nextIso = window.MindfluxCore.computeNextRecurrence(rem.dueAt, rem.recurrence);
+            if (nextIso && !state.reminders.some((x) => !x.done && x.title === rem.title && x.dueAt === nextIso)) {
+              state.reminders.unshift({
+                id: Engine.uid('rem'),
+                emoji: rem.emoji || '🔁',
+                title: rem.title,
+                note: rem.note || '',
+                dueAt: nextIso,
+                recurrence: rem.recurrence,
+                durationMinutes: rem.durationMinutes || 30,
+                notifiedAt: null,
+                done: false,
+                updatedAt: Date.now(),
+              });
+              showToast(`🔁 Next "${rem.title}" scheduled for ${formatExactDateTime(nextIso)}!`);
+            }
+          }
+        } else {
+          AudioFX.playUncheck();
+        }
         saveState();
         renderAll();
+      });
+    });
+
+    el.remindersList.querySelectorAll('[data-rem-snooze]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [id, mins] = btn.dataset.remSnooze.split(':');
+        snoozeReminder(id, Number(mins) || 15);
       });
     });
 
@@ -3212,10 +3741,16 @@
 
     el.remindersList.querySelectorAll('[data-rem-del]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        AudioFX.playClick();
+        AudioFX.playUncheck();
+        const rem = state.reminders.find((r) => r.id === btn.dataset.remDel);
+        if (rem && window.MindfluxTrash) {
+          window.MindfluxTrash.add('reminder', rem);
+          state.trash = window.MindfluxTrash.list();
+        }
         state.reminders = state.reminders.filter((r) => r.id !== btn.dataset.remDel);
         saveState();
         renderAll();
+        showToast('🗑️ Reminder moved to Trash');
       });
     });
   }
@@ -3491,10 +4026,87 @@
 
     document.querySelectorAll('[data-note-del]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        AudioFX.playClick();
+        AudioFX.playUncheck();
+        const st = state.stickies.find((s) => s.id === btn.dataset.noteDel);
+        if (st && window.MindfluxTrash) {
+          window.MindfluxTrash.add('sticky', st);
+          state.trash = window.MindfluxTrash.list();
+        }
         state.stickies = state.stickies.filter((s) => s.id !== btn.dataset.noteDel);
         saveState();
         renderAll();
+        showToast('🗑️ Note moved to Recoverable Trash');
+      });
+    });
+  }
+
+  function renderRecoveryUiControls() {
+    if (el.undoBtn && window.MindfluxHistory) {
+      el.undoBtn.disabled = !window.MindfluxHistory.canUndo();
+    }
+    if (el.redoBtn && window.MindfluxHistory) {
+      el.redoBtn.disabled = !window.MindfluxHistory.canRedo();
+    }
+    if (el.trashNavCount && window.MindfluxTrash) {
+      el.trashNavCount.textContent = String(window.MindfluxTrash.list().length);
+    }
+  }
+
+  function renderTrashModal() {
+    if (!el.trashItemsList || !window.MindfluxTrash) return;
+    const list = window.MindfluxTrash.list();
+    if (!list.length) {
+      el.trashItemsList.innerHTML = '<div class="empty-mini">✨ Trash is empty — deleted items appear here for 1-click restore!</div>';
+      return;
+    }
+    el.trashItemsList.innerHTML = list.map((tr) => `
+      <article class="reminder-card" data-trash-row="${escapeHtml(tr.trashId)}">
+        <div class="reminder-body">
+          <div class="reminder-title-row">
+            <span class="badge-brutal">${escapeHtml(tr.kind.toUpperCase())}</span>
+            <span class="reminder-title">${escapeHtml(tr.title)}</span>
+          </div>
+          <div class="mono-meta" style="font-size:0.68rem;">Deleted ${escapeHtml(formatExactDateTime(tr.deletedAt))}</div>
+        </div>
+        <div class="reminder-actions">
+          <button type="button" class="btn btn-lime btn-xs" data-trash-restore="${escapeHtml(tr.trashId)}">♻️ RESTORE</button>
+          <button type="button" class="mini-btn mini-btn-danger" data-trash-purge="${escapeHtml(tr.trashId)}">✕</button>
+        </div>
+      </article>
+    `).join('');
+
+    el.trashItemsList.querySelectorAll('[data-trash-restore]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const entry = window.MindfluxTrash.restore(b.dataset.trashRestore);
+        if (!entry) return;
+        AudioFX.playVictory();
+        const p = entry.payload;
+        if (entry.kind === 'project') {
+          if (!state.projects.some((x) => x.id === p.id)) state.projects.unshift(p);
+        } else if (entry.kind === 'reminder') {
+          if (!state.reminders.some((x) => x.id === p.id)) state.reminders.unshift(p);
+        } else if (entry.kind === 'mission') {
+          const res = ensureSynthResult(p.title);
+          if (!res.actions.some((x) => x.id === p.id)) res.actions.unshift(p);
+        } else {
+          if (!state.stickies.some((x) => x.id === p.id)) state.stickies.unshift(p);
+        }
+        state.trash = window.MindfluxTrash.list();
+        saveState();
+        renderAll();
+        renderTrashModal();
+        showToast(`♻️ Restored "${entry.title}"!`);
+      });
+    });
+
+    el.trashItemsList.querySelectorAll('[data-trash-purge]').forEach((b) => {
+      b.addEventListener('click', () => {
+        AudioFX.playUncheck();
+        window.MindfluxTrash.purge(b.dataset.trashPurge);
+        state.trash = window.MindfluxTrash.list();
+        saveState();
+        renderRecoveryUiControls();
+        renderTrashModal();
       });
     });
   }
@@ -3502,6 +4114,7 @@
   function renderAll() {
     renderTopStats();
     applyAppearance();
+    renderRecoveryUiControls();
     syncProjectSelects();
     renderProjectsBar();
     renderNotesGroup();
@@ -3670,13 +4283,16 @@
     el.pressBtn.addEventListener('click', runPress);
     el.clearInputBtn.addEventListener('click', () => {
       AudioFX.playClick();
+      saveCurrentWorkspaceToProject();
       el.dumpInput.value = '';
       state.rawText = '';
-      state.result = null;
+      state.currentWorkingProjectId = '';
+      if (el.playgroundProjectSelect) el.playgroundProjectSelect.value = '';
       resetTimer();
       updateWordCounter();
       saveState();
       renderAll();
+      showToast('🧹 Cleared Playground — unfinished projects stay saved!');
     });
 
     document.querySelectorAll('.view-btn').forEach((btn) => {
@@ -3735,7 +4351,9 @@
         const note = el.remNoteInput?.value.trim() || '';
         const dtVal = el.remDateTimeInput?.value;
         const dueAt = dtVal ? new Date(dtVal) : new Date(Date.now() + 60 * 60000);
-        const res = addReminderRecord({ emoji: '⏰', title, note, dueAt });
+        const recurrence = el.remRecurrenceSelect?.value || null;
+        const durationMinutes = Number(el.remDurationSelect?.value) || 30;
+        const res = addReminderRecord({ emoji: '⏰', title, note, dueAt, recurrence, durationMinutes });
         if (res.duplicate) {
           showToast('🛑 Already in your active reminders — no duplicates!');
           return;
@@ -4086,14 +4704,191 @@
       renderFlashcards();
     });
     el.fcGotItBtn.addEventListener('click', () => {
-      AudioFX.playPop();
-      state.xp += 10;
+      const deck = buildFlashcardDeck();
+      const idx = deck.length ? ((state.flashcardIdx % deck.length) + deck.length) % deck.length : 0;
+      const curCard = deck[idx];
+      const fcKey = curCard ? `fc_master:${normKey(curCard.frontText || idx)}` : `fc_master_${idx}`;
+      const gained = awardXpOnce(fcKey, 10, `Mastered card: ${curCard?.frontText || idx + 1}`);
+      if (gained) AudioFX.playPop();
+      else AudioFX.playClick();
       state.flashcardIdx += 1;
       state.flashcardFlipped = false;
       saveState();
       renderTopStats();
       renderFlashcards();
-      showToast('✅ Mastered card! +10 XP');
+      showToast(gained ? '✅ Mastered card! +10 XP' : '✅ Card reviewed (XP already claimed once)');
+    });
+
+    if (el.megaBoardSurfaceBtn) {
+      el.megaBoardSurfaceBtn.addEventListener('click', () => {
+        AudioFX.playSelect();
+        state.settings.board = state.settings.board === 'chalkboard' ? 'whiteboard' : 'chalkboard';
+        applyAppearance();
+        saveState();
+        showToast(state.settings.board === 'chalkboard' ? '🟩 Chalkboard enabled!' : '⬜ Whiteboard enabled!');
+      });
+    }
+    if (el.megaAllColorsBtn) {
+      el.megaAllColorsBtn.addEventListener('click', () => {
+        AudioFX.playClick();
+        renderSettingsModal();
+        el.settingsModal.classList.remove('hidden');
+      });
+    }
+
+    if (el.undoBtn && window.MindfluxHistory) {
+      el.undoBtn.addEventListener('click', () => {
+        const curJson = JSON.stringify(serializeStatePayload());
+        const snap = window.MindfluxHistory.undo(curJson);
+        const parsed = snap && window.MindfluxCore?.safeJsonParse(snap, null);
+        if (parsed) {
+          AudioFX.playSelect();
+          applySavedStateObject(parsed);
+          saveState({ skipHistory: true });
+          renderAll();
+          showToast('↩️ Undid last change');
+        }
+      });
+    }
+    if (el.redoBtn && window.MindfluxHistory) {
+      el.redoBtn.addEventListener('click', () => {
+        const curJson = JSON.stringify(serializeStatePayload());
+        const snap = window.MindfluxHistory.redo(curJson);
+        const parsed = snap && window.MindfluxCore?.safeJsonParse(snap, null);
+        if (parsed) {
+          AudioFX.playSelect();
+          applySavedStateObject(parsed);
+          saveState({ skipHistory: true });
+          renderAll();
+          showToast('↪️ Redid change');
+        }
+      });
+    }
+    if (el.openTrashBtn && el.trashModal) {
+      el.openTrashBtn.addEventListener('click', () => {
+        AudioFX.playClick();
+        renderTrashModal();
+        el.trashModal.classList.remove('hidden');
+      });
+    }
+    el.closeTrashBtn?.addEventListener('click', () => {
+      AudioFX.playClick();
+      el.trashModal?.classList.add('hidden');
+    });
+    el.trashModal?.addEventListener('click', (e) => {
+      if (e.target === el.trashModal) el.trashModal.classList.add('hidden');
+    });
+    el.emptyTrashBtn?.addEventListener('click', () => {
+      if (!window.MindfluxTrash) return;
+      AudioFX.playUncheck();
+      window.MindfluxTrash.empty();
+      state.trash = [];
+      saveState();
+      renderRecoveryUiControls();
+      renderTrashModal();
+      showToast('🧹 Emptied Trash');
+    });
+
+    if (el.reducedMotionToggleBtn) {
+      el.reducedMotionToggleBtn.addEventListener('click', () => {
+        AudioFX.playSelect();
+        state.settings.reducedMotion = !state.settings.reducedMotion;
+        applyAppearance();
+        saveState();
+        showToast(state.settings.reducedMotion ? '🪶 Reduced motion enabled' : '✨ Full playful motion enabled');
+      });
+    }
+    el.notifPermissionBtn?.addEventListener('click', async () => {
+      if (!('Notification' in window)) {
+        showToast('🔔 This browser does not support Notification API');
+        return;
+      }
+      const res = await Notification.requestPermission();
+      renderReminders();
+      showToast(res === 'granted' ? '🔔 Alerts enabled!' : `🔔 Notification status: ${res}`);
+    });
+    el.notifTestBtn?.addEventListener('click', () => {
+      AudioFX.playVictory();
+      dispatchWebNotification({ id: 'test', emoji: '🧪', title: 'Test Notification', dueAt: new Date().toISOString() }, 'MindFlux desktop alerts are working!');
+      showToast('🧪 Triggered test reminder alert!');
+    });
+
+    function setupDiagramPanZoom({ viewportEl, stageEl, zoomOutBtn, zoomInBtn, zoomResetBtn, zoomLabelEl, getScale, setScale, getPan, setPan }) {
+      if (!viewportEl || !stageEl) return;
+      const applyTransform = () => {
+        const sc = getScale();
+        const [px, py] = getPan();
+        stageEl.style.transform = `translate(${px}px, ${py}px) scale(${sc})`;
+        if (zoomLabelEl) zoomLabelEl.textContent = `${Math.round(sc * 100)}%`;
+      };
+      zoomOutBtn?.addEventListener('click', () => { setScale(Math.max(0.55, getScale() - 0.15)); applyTransform(); });
+      zoomInBtn?.addEventListener('click', () => { setScale(Math.min(2.0, getScale() + 0.15)); applyTransform(); });
+      zoomResetBtn?.addEventListener('click', () => { setScale(1); setPan(0, 0); applyTransform(); });
+
+      const pointers = new Map();
+      let startDist = 0;
+      let startScale = 1;
+      let panStart = null;
+
+      viewportEl.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button, .mind-node, input, textarea, select')) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 1) {
+          const [px, py] = getPan();
+          panStart = { x: e.clientX, y: e.clientY, px, py };
+        } else if (pointers.size === 2) {
+          const pts = [...pointers.values()];
+          startDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          startScale = getScale();
+          panStart = null;
+        }
+      });
+      viewportEl.addEventListener('pointermove', (e) => {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 2 && startDist > 0) {
+          const pts = [...pointers.values()];
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          setScale(Math.max(0.55, Math.min(2.0, startScale * (dist / startDist))));
+          applyTransform();
+        } else if (pointers.size === 1 && panStart) {
+          setPan(panStart.px + (e.clientX - panStart.x), panStart.py + (e.clientY - panStart.y));
+          applyTransform();
+        }
+      });
+      const endPtr = (e) => {
+        pointers.delete(e.pointerId);
+        if (pointers.size < 2) startDist = 0;
+        if (pointers.size === 0) panStart = null;
+      };
+      viewportEl.addEventListener('pointerup', endPtr);
+      viewportEl.addEventListener('pointercancel', endPtr);
+      applyTransform();
+    }
+
+    setupDiagramPanZoom({
+      viewportEl: el.mindmapSurface,
+      stageEl: el.mindmapPanStage,
+      zoomOutBtn: el.mmZoomOutBtn,
+      zoomInBtn: el.mmZoomInBtn,
+      zoomResetBtn: el.mmZoomResetBtn,
+      zoomLabelEl: el.mmZoomLabel,
+      getScale: () => state.mindmapScale,
+      setScale: (v) => { state.mindmapScale = v; },
+      getPan: () => [state.mindmapPanX, state.mindmapPanY],
+      setPan: (x, y) => { state.mindmapPanX = x; state.mindmapPanY = y; },
+    });
+    setupDiagramPanZoom({
+      viewportEl: el.flowchartViewport,
+      stageEl: el.flowchartTrack,
+      zoomOutBtn: el.flowZoomOutBtn,
+      zoomInBtn: el.flowZoomInBtn,
+      zoomResetBtn: el.flowZoomResetBtn,
+      zoomLabelEl: el.flowZoomLabel,
+      getScale: () => state.flowScale,
+      setScale: (v) => { state.flowScale = v; },
+      getPan: () => [state.flowPanX, state.flowPanY],
+      setPan: (x, y) => { state.flowPanX = x; state.flowPanY = y; },
     });
     el.copyMermaidBtn.addEventListener('click', () => {
       if (!state.result?.flowchartSteps?.length) return;
@@ -4720,12 +5515,19 @@
       onAutoCorrected(from, to) {
         showToast(`✍️ Auto-corrected "${from}" → "${to}"`);
       },
-      awardXp(points, label) {
+      awardXp(points, label, eventKey) {
         const val = Number(points) || 0;
-        if (val > 0) state.xp += val;
+        if (val <= 0) return false;
+        const ledger = window.MindfluxXpLedger;
+        if (eventKey && ledger) {
+          const res = ledger.awardOnce(eventKey, val, label || eventKey);
+          if (!res.awarded) return false; // Prevent repeated XP farming
+        }
+        state.xp += val;
         if (label) showToast(`⭐ +${val} XP — ${label}`);
         saveState();
         renderTopStats();
+        return true;
       },
       recordActivity(kind, label) {
         recordActivity(kind, label);
@@ -4737,16 +5539,23 @@
       copyText(text, msg) {
         copyText(text, msg);
       },
-      addReminder(cleanTitle, rawHint) {
+      addReminder(cleanTitle, rawHint, extra = {}) {
+        const dtParsed = window.MindfluxCore?.parseDateTimeInput
+          ? window.MindfluxCore.parseDateTimeInput(String(rawHint || cleanTitle), new Date())
+          : null;
+        const dueAt = extra.dueAt
+          || (dtParsed?.ok && dtParsed.dueAt ? new Date(dtParsed.dueAt) : new Date(Date.now() + 60 * 60000));
         const res = addReminderRecord({
           emoji: '🔔',
           title: cleanTitle,
           note: '',
-          dueAt: new Date(Date.now() + 60 * 60000),
+          dueAt,
+          recurrence: extra.recurrence || dtParsed?.recurrence || null,
+          durationMinutes: extra.durationMinutes || dtParsed?.durationMinutes || 30,
         });
         if (res.added) {
           recordActivity('reminder_added', cleanTitle);
-          state.xp += 5;
+          awardXpOnce(`rem_add:${res.reminder.id}`, 5, `Reminder added: ${cleanTitle}`);
           saveState();
           renderAll();
         }
@@ -4955,6 +5764,35 @@
         return out;
       },
       autoScheduleAllWork(today, addDays) {
+        if (window.MindfluxCore?.autoPlanWithConstraints) {
+          const combined = [
+            ...(state.stickies || []).map((s) => ({
+              ...s,
+              kind: 'sticky',
+              deadline: getProjectById(s.projectId)?.dueDate || s.deadline || '',
+              importance: (s.isBigNote || s.isPriority) ? 'high' : (s.importance || 'low'),
+            })),
+            ...((state.result && state.result.actions) || []).map((a) => ({
+              ...a,
+              kind: 'mission',
+              deadline: getProjectById(a.projectId)?.dueDate || a.deadline || '',
+              importance: a.importance || (a.sprintScore >= 85 ? 'high' : 'medium'),
+            })),
+          ];
+          const planRes = window.MindfluxCore.autoPlanWithConstraints(combined, today, { maxPerDay: 3 });
+          const byId = new Map(planRes.tasks.map((t) => [`${t.kind}:${t.id}`, t]));
+          (state.stickies || []).forEach((s) => {
+            const p = byId.get(`sticky:${s.id}`);
+            if (p && p.scheduledDate) s.scheduledDate = p.scheduledDate;
+          });
+          ((state.result && state.result.actions) || []).forEach((a) => {
+            const p = byId.get(`mission:${a.id}`);
+            if (p && p.scheduledDate) a.scheduledDate = p.scheduledDate;
+          });
+          saveState();
+          renderAll();
+          return planRes.changed;
+        }
         let count = 0;
         let slot = 0;
         const nextKey = () => {
@@ -5002,7 +5840,12 @@
               }
             }
           }
-          if (s.done) { state.xp += 4; recordActivity('desk_done', s.text); }
+          if (s.done && !s.xpAwarded) {
+            s.xpAwarded = true;
+            state.xp += 4;
+            window.MindfluxXpLedger?.awardOnce?.(`sticky_done:${s.id}`, 4, s.text);
+            recordActivity('desk_done', s.text);
+          }
           saveState();
           renderAll();
         }
@@ -5039,7 +5882,10 @@
         showToast(`🗓️ Added "${created.actionObj.title}" to ${formatUserDate(created.effectiveDate)}!`);
       },
       claimDailyClearBonus(dateKey) {
-        state.xp += 15;
+        if (!awardXpOnce(`cal_day_clear:${dateKey}`, 15, `Daily Quest Mastered (${dateKey})`)) {
+          showToast(`👑 Daily bonus for ${formatUserDate(dateKey)} already claimed!`);
+          return;
+        }
         recordActivity('calendar_clear', dateKey);
         saveState();
         renderTopStats();
@@ -5184,6 +6030,30 @@
 
     initialPullCompletedUid = authUser.uid;
     const remoteHas = remote.exists && hasMeaningfulCloudSnapshot(remote.payload);
+    if (remote.exists && remote.payload && localHas && window.MindfluxCore?.mergeVersionedPayload) {
+      const mergedSnap = window.MindfluxCore.mergeVersionedPayload(localSnap, remote.payload);
+      applyFullCloudSnapshot(mergedSnap, authUser.email);
+      if (mergedSnap.updatedAt > remote.updatedAt) {
+        const savedRes = await cloud.firestoreSaveUserDoc({
+          projectId,
+          apiKey,
+          uid: authUser.uid,
+          idToken,
+          email: authUser.email,
+          updatedAt: mergedSnap.updatedAt,
+          payload: mergedSnap,
+        });
+        updateCloudSyncBadge(
+          savedRes.ok ? '☁️ SYNCED' : '⚠️ RETRY SYNC',
+          savedRes.ok ? `Merged & synced for ${authUser.email}` : `Saved locally (${savedRes.reason})`,
+          savedRes.ok ? 'synced' : 'error'
+        );
+      } else {
+        updateCloudSyncBadge('☁️ SYNCED', `Merged & restored for ${authUser.email}`, 'synced');
+      }
+      return { ok: true, action: 'merged', updatedAt: mergedSnap.updatedAt };
+    }
+
     const shouldPullRemote = remote.exists && remote.payload && (
       remote.updatedAt > localUpdated || (!localHas && remoteHas)
     );
@@ -5310,6 +6180,135 @@
     renderAll();
     setupCloudModal();
     applyAutoCorrect();
+
+    // Initialize Core Telemetry, XP Ledger, Undo/Redo History & Recoverable Trash
+    if (window.MindfluxCore) {
+      window.MindfluxTelemetry = window.MindfluxTelemetry || window.MindfluxCore.createTelemetry(80);
+      window.MindfluxXpLedger = window.MindfluxXpLedger || window.MindfluxCore.createXpLedger(state.xpLedger || []);
+      window.MindfluxHistory = window.MindfluxHistory || window.MindfluxCore.createHistoryStack(40);
+      window.MindfluxTrash = window.MindfluxTrash || window.MindfluxCore.createTrashStore(state.trash || []);
+
+      window.addEventListener('error', (ev) => {
+        window.MindfluxTelemetry?.recordError?.(ev.error || ev.message, 'window_error');
+      });
+      window.addEventListener('unhandledrejection', (ev) => {
+        window.MindfluxTelemetry?.recordError?.(ev.reason, 'unhandled_rejection');
+      });
+
+      // Undo/Redo keyboard shortcuts (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z)
+      window.addEventListener('keydown', (ev) => {
+        const mod = ev.metaKey || ev.ctrlKey;
+        if (!mod || ev.key.toLowerCase() !== 'z') return;
+        const tag = (ev.target && ev.target.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || ev.target?.isContentEditable) return;
+        ev.preventDefault();
+        const curJson = JSON.stringify(serializeStatePayload());
+        const snapJson = ev.shiftKey
+          ? window.MindfluxHistory.redo(curJson)
+          : window.MindfluxHistory.undo(curJson);
+        if (snapJson) {
+          const parsed = window.MindfluxCore.safeJsonParse(snapJson, null);
+          if (parsed) {
+            applySavedStateObject(parsed);
+            saveState({ skipHistory: true });
+            renderAll();
+            showToast(ev.shiftKey ? '↪️ Redid last change' : '↩️ Undid last change');
+          }
+        }
+      });
+
+      // Diagnostics summary button inside Cloud Setup Modal
+      const renderDiag = () => {
+        const elDiag = document.getElementById('diagnosticsSummary');
+        const elLogs = document.getElementById('diagnosticsLogList');
+        const elXpLog = document.getElementById('xpLedgerPanel');
+        if (!elDiag || !window.MindfluxTelemetry) return;
+        const sum = window.MindfluxTelemetry.getSummary();
+        const c = sum.counters;
+        const perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+        elDiag.textContent =
+          `AI: ${c.aiSuccess} ok / ${c.aiFailure} fallback · ` +
+          `Sync: ${c.syncSuccess} ok / ${c.syncFailure} err · ` +
+          `Alerts (${perm}): ${c.notifSent} sent / ${c.notifFailure} err · ` +
+          `JS Errs: ${c.jsErrors} · ` +
+          `Online: ${navigator.onLine ? 'Yes' : 'No'}`;
+        if (elLogs) {
+          elLogs.innerHTML = sum.recent.length
+            ? sum.recent.slice(0, 8).map((ev) => `<div class="diag-log-row">[${escapeHtml(ev.level.toUpperCase())}] ${escapeHtml(ev.category)}: ${escapeHtml(ev.message)}</div>`).join('')
+            : '<div class="diag-log-row">No issues recorded yet.</div>';
+        }
+        if (elXpLog && window.MindfluxXpLedger) {
+          const entries = window.MindfluxXpLedger.getEntries().slice(-6).reverse();
+          elXpLog.innerHTML = entries.length
+            ? `<strong style="font-size:0.75rem;">⭐ Verified XP Ledger (${window.MindfluxXpLedger.getEntries().length} entries)</strong>` +
+              entries.map((x) => `<div class="diag-log-row">+${x.amount} XP — ${escapeHtml(x.reason)}</div>`).join('')
+            : '<div class="diag-log-row">Complete unique tasks/cards to record verified XP transactions.</div>';
+        }
+      };
+      document.getElementById('refreshDiagnosticsBtn')?.addEventListener('click', renderDiag);
+      document.getElementById('cloudSetupBtn')?.addEventListener('click', renderDiag);
+      renderRecoveryUiControls();
+    }
+
+    // Periodic Notification & Missed-Reminder Sweep Engine
+    sweepDueReminders();
+    const remSweepId = setInterval(sweepDueReminders, 15000);
+    window.addEventListener('visibilitychange', () => {
+      if (!document.hidden) sweepDueReminders();
+    });
+    window.addEventListener('pagehide', () => clearInterval(remSweepId));
+
+    // Offline banner & Service Worker update management
+    const updateOnlineBanner = () => {
+      if (!el.pwaStatusBanner || !el.pwaStatusText) return;
+      if (!navigator.onLine) {
+        el.pwaStatusBanner.classList.remove('hidden');
+        el.pwaStatusText.textContent = '📴 OFFLINE MODE — Edits save locally & auto-sync when connection returns.';
+      } else if (el.pwaUpdateNowBtn?.classList.contains('hidden')) {
+        el.pwaStatusBanner.classList.add('hidden');
+      }
+    };
+    updateOnlineBanner();
+    window.addEventListener('online', updateOnlineBanner);
+    window.addEventListener('offline', updateOnlineBanner);
+
+    // Register PWA Service Worker with 1-click safe SKIP_WAITING reload
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (window.__mfReloading) return;
+        window.__mfReloading = true;
+        window.location.reload();
+      });
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        const promptUpdate = (sw) => {
+          if (el.pwaStatusBanner && el.pwaStatusText && el.pwaUpdateNowBtn) {
+            el.pwaStatusBanner.classList.remove('hidden');
+            el.pwaStatusText.textContent = '🆕 New MindFlux version ready!';
+            el.pwaUpdateNowBtn.classList.remove('hidden');
+            el.pwaUpdateNowBtn.onclick = () => {
+              sw?.postMessage({ type: 'SKIP_WAITING' });
+            };
+          }
+          showToast('🆕 MindFlux update ready — click UPDATE NOW above!');
+        };
+        if (reg.waiting) promptUpdate(reg.waiting);
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              promptUpdate(nw);
+            }
+          });
+        });
+      }).catch(() => {});
+    }
+
+    // Retry cloud sync automatically when coming back online
+    window.addEventListener('online', () => {
+      window.MindfluxTelemetry?.log?.('sync', 'info', 'Connection restored — flushing sync');
+      window.MindfluxSync?.flushNow?.();
+    });
 
     const bootSession = window.MindfluxAuthHome?.loadSession?.() || null;
     let lastSessionEmail = window.MindfluxCloud?.getActiveAccountEmail?.() || bootSession?.email || '';

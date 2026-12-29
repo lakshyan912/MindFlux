@@ -57,8 +57,10 @@
     return {
       code,
       title: `Shared Study Desk (${code})`,
+      hostName: host.name,
+      locked: false,
       updatedAt: Date.now(),
-      members: [{ name: host.name, avatar: host.avatar, joinedAt: Date.now() }],
+      members: [{ name: host.name, avatar: host.avatar, role: 'host', joinedAt: Date.now() }],
       stickies: [
         {
           id: `ts_${Date.now()}`,
@@ -71,6 +73,7 @@
           done: false,
           comments: [],
           createdAt: Date.now(),
+          updatedAt: Date.now(),
         },
       ],
       dumps: [],
@@ -130,9 +133,27 @@
 
     function ensureMemberRegistered() {
       if (!Array.isArray(room.members)) room.members = [];
+      if (!room.hostName) room.hostName = room.members[0]?.name || member.name;
       if (!room.members.some((m) => m.name.toLowerCase() === member.name.toLowerCase())) {
-        room.members.push({ name: member.name, avatar: member.avatar, joinedAt: Date.now() });
+        const isFirst = room.members.length === 0 || room.hostName.toLowerCase() === member.name.toLowerCase();
+        room.members.push({ name: member.name, avatar: member.avatar, role: isFirst ? 'host' : 'editor', joinedAt: Date.now() });
       }
+      room.members.forEach((m) => {
+        if (!m.role) m.role = (m.name.toLowerCase() === String(room.hostName || '').toLowerCase()) ? 'host' : 'editor';
+      });
+    }
+
+    function currentMemberRole() {
+      ensureMemberRegistered();
+      const me = room.members.find((m) => m.name.toLowerCase() === member.name.toLowerCase());
+      return me?.role || 'editor';
+    }
+
+    function canEditRoom() {
+      const role = currentMemberRole();
+      if (role === 'host') return true;
+      if (role === 'viewer' || room.locked) return false;
+      return true;
     }
 
     async function persistAndBroadcast() {
@@ -144,7 +165,13 @@
         try { bc.postMessage({ type: 'room_update', roomCode, room }); } catch (_) {}
       }
       if (global.MindfluxCloud) {
-        global.MindfluxCloud.firebaseRoomPut(roomCode, room);
+        const remote = await global.MindfluxCloud.firebaseRoomGet(roomCode);
+        const toPush = (remote && global.MindfluxCore?.mergeRoomCRDT)
+          ? global.MindfluxCore.mergeRoomCRDT(room, remote)
+          : room;
+        room = toPush;
+        localStorage.setItem(ROOM_STORAGE_PREFIX + roomCode, JSON.stringify(room));
+        await global.MindfluxCloud.firebaseRoomPut(roomCode, room);
       }
       updateNavBadge();
     }
@@ -199,14 +226,53 @@
 
     function renderRoom() {
       ensureMemberRegistered();
-      if (roomCodeBadge) roomCodeBadge.textContent = roomCode;
+      const myRole = currentMemberRole();
+      const isHost = myRole === 'host';
+      const editable = canEditRoom();
+      if (roomCodeBadge) roomCodeBadge.textContent = `${roomCode}${room.locked ? ' 🔒' : ''}`;
       if (membersStrip) {
         membersStrip.innerHTML = room.members
-          .map((m) => `<span class="together-member-pill">${escapeHtml(m.avatar)} ${escapeHtml(m.name)}</span>`)
-          .join('');
+          .map((m) => {
+            const roleBadge = m.role === 'host' ? '👑' : (m.role === 'viewer' ? '👁️' : '✏️');
+            const toggleBtn = (isHost && m.name.toLowerCase() !== member.name.toLowerCase())
+              ? `<button type="button" class="mini-btn" data-trole="${escapeHtml(m.name)}" title="Toggle Editor/Viewer permission">${roleBadge}</button>`
+              : `<span>${roleBadge}</span>`;
+            const kickBtn = (isHost && m.name.toLowerCase() !== member.name.toLowerCase())
+              ? `<button type="button" class="mini-btn mini-btn-danger" data-tkick="${escapeHtml(m.name)}" title="Remove participant">✕</button>`
+              : '';
+            return `<span class="together-member-pill">${escapeHtml(m.avatar)} ${escapeHtml(m.name)} ${toggleBtn} ${kickBtn}</span>`;
+          })
+          .join('') + (isHost ? `<button type="button" class="mini-btn" id="togetherLockToggleBtn" title="Lock/Unlock editing for participants">${room.locked ? '🔓 Unlock Room' : '🔒 Lock Room'}</button>` : '');
       }
+      if (noteInput) noteInput.disabled = !editable;
+      const submitBtn = noteForm.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = !editable;
 
-      const items = room.stickies || [];
+      membersStrip?.querySelectorAll('[data-trole]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const target = room.members.find((m) => m.name === b.dataset.trole);
+          if (!target || !isHost) return;
+          target.role = target.role === 'viewer' ? 'editor' : 'viewer';
+          persistAndBroadcast();
+          renderRoom();
+        });
+      });
+      membersStrip?.querySelectorAll('[data-tkick]').forEach((b) => {
+        b.addEventListener('click', () => {
+          if (!isHost) return;
+          room.members = room.members.filter((m) => m.name !== b.dataset.tkick);
+          persistAndBroadcast();
+          renderRoom();
+        });
+      });
+      document.getElementById('togetherLockToggleBtn')?.addEventListener('click', () => {
+        if (!isHost) return;
+        room.locked = !room.locked;
+        persistAndBroadcast();
+        renderRoom();
+      });
+
+      const items = (room.stickies || []).filter((i) => !i._deleted);
       const doneCount = items.filter((i) => i.done).length;
       const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
       if (progressText) progressText.textContent = `${doneCount}/${items.length} team items complete (${pct}%)`;
@@ -237,11 +303,16 @@
 
       stickiesEl.querySelectorAll('[data-tdone]').forEach((b) => {
         b.addEventListener('click', () => {
+          if (!canEditRoom()) {
+            global.MindfluxAppBridge?.showToast?.('🔒 View-only mode or room locked by host');
+            return;
+          }
           const it = room.stickies.find((s) => s.id === b.dataset.tdone);
           if (!it) return;
           it.done = !it.done;
+          it.updatedAt = Date.now();
           if (it.done && global.MindfluxAppBridge) {
-            global.MindfluxAppBridge.awardXp(8, `Team task completed: ${it.text}`);
+            global.MindfluxAppBridge.awardXp(8, `Team task completed: ${it.text}`, `together_done:${it.id}`);
           }
           persistAndBroadcast();
           renderRoom();
@@ -267,11 +338,16 @@
 
       stickiesEl.querySelectorAll('[data-tedit]').forEach((b) => {
         b.addEventListener('click', () => {
+          if (!canEditRoom()) {
+            global.MindfluxAppBridge?.showToast?.('🔒 View-only mode or room locked by host');
+            return;
+          }
           const it = room.stickies.find((s) => s.id === b.dataset.tedit);
           if (!it) return;
           const next = global.prompt('Edit collaborative sticky note:', it.text);
           if (next && next.trim()) {
             it.text = next.trim();
+            it.updatedAt = Date.now();
             persistAndBroadcast();
             renderRoom();
           }
@@ -286,6 +362,7 @@
           if (reply && reply.trim()) {
             it.comments = it.comments || [];
             it.comments.push({ author: member.name, text: reply.trim(), at: Date.now() });
+            it.updatedAt = Date.now();
             persistAndBroadcast();
             renderRoom();
           }
@@ -294,7 +371,15 @@
 
       stickiesEl.querySelectorAll('[data-tdel]').forEach((b) => {
         b.addEventListener('click', () => {
-          room.stickies = room.stickies.filter((s) => s.id !== b.dataset.tdel);
+          if (!canEditRoom()) {
+            global.MindfluxAppBridge?.showToast?.('🔒 View-only mode or room locked by host');
+            return;
+          }
+          const target = room.stickies.find((s) => s.id === b.dataset.tdel);
+          if (target) {
+            target._deleted = true;
+            target.updatedAt = Date.now();
+          }
           persistAndBroadcast();
           renderRoom();
         });
@@ -329,7 +414,8 @@
       renderCombinedPlan();
       if (global.MindfluxAudio) global.MindfluxAudio.playVictory();
       if (global.MindfluxAppBridge) {
-        global.MindfluxAppBridge.awardXp(20, `Flux Together synthesis in ${roomCode}`);
+        const planBucket = Math.floor(Date.now() / 600000);
+        global.MindfluxAppBridge.awardXp(20, `Flux Together synthesis in ${roomCode}`, `together_flux_${roomCode}_${planBucket}`);
         global.MindfluxAppBridge.recordActivity('together_fluxed', roomCode);
       }
     }
@@ -347,7 +433,9 @@
       bc.addEventListener('message', (ev) => {
         const msg = ev.data;
         if (msg && msg.type === 'room_update' && msg.roomCode === roomCode && msg.room) {
-          room = msg.room;
+          room = global.MindfluxCore?.mergeRoomCRDT
+            ? global.MindfluxCore.mergeRoomCRDT(room, msg.room)
+            : msg.room;
           localStorage.setItem(ROOM_STORAGE_PREFIX + roomCode, JSON.stringify(room));
           if (!modal.classList.contains('hidden')) renderRoom();
           else updateNavBadge();
@@ -359,7 +447,10 @@
     global.addEventListener('storage', (ev) => {
       if (ev.key === ROOM_STORAGE_PREFIX + roomCode && ev.newValue) {
         try {
-          room = JSON.parse(ev.newValue);
+          const incoming = JSON.parse(ev.newValue);
+          room = global.MindfluxCore?.mergeRoomCRDT
+            ? global.MindfluxCore.mergeRoomCRDT(room, incoming)
+            : incoming;
           if (!modal.classList.contains('hidden')) renderRoom();
           else updateNavBadge();
         } catch (_) {}
@@ -379,10 +470,15 @@
 
     noteForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!canEditRoom()) {
+        if (global.MindfluxAppBridge) global.MindfluxAppBridge.showToast('🔒 View-only mode or room locked by host');
+        return;
+      }
       const text = noteInput?.value.trim() || '';
       if (!text) return;
+      const now = Date.now();
       room.stickies.unshift({
-        id: `ts_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        id: `ts_${now}_${Math.random().toString(36).slice(2, 6)}`,
         text,
         author: member.name,
         authorAvatar: member.avatar,
@@ -391,13 +487,14 @@
         voters: [member.name],
         done: false,
         comments: [],
-        createdAt: Date.now(),
+        createdAt: now,
+        updatedAt: now,
       });
       if (noteInput) noteInput.value = '';
       if (assignInput) assignInput.value = '';
       if (global.MindfluxAudio) global.MindfluxAudio.playPop();
       if (global.MindfluxAppBridge) {
-        global.MindfluxAppBridge.awardXp(8, `Added team sticky in ${roomCode}`);
+        global.MindfluxAppBridge.awardXp(8, `Added team sticky in ${roomCode}`, `together_sticky_${roomCode}_${now}`);
         global.MindfluxAppBridge.recordActivity('together_note', text);
       }
       persistAndBroadcast();
@@ -428,8 +525,10 @@
       const cfg = global.MindfluxCloud.getCloudConfig();
       if (!cfg.firebaseDbUrl) return;
       const remote = await global.MindfluxCloud.firebaseRoomGet(roomCode);
-      if (remote && remote.updatedAt && remote.updatedAt > (room.updatedAt || 0)) {
-        room = remote;
+      if (remote && remote.updatedAt) {
+        room = global.MindfluxCore?.mergeRoomCRDT
+          ? global.MindfluxCore.mergeRoomCRDT(room, remote)
+          : (remote.updatedAt > (room.updatedAt || 0) ? remote : room);
         localStorage.setItem(ROOM_STORAGE_PREFIX + roomCode, JSON.stringify(room));
         renderRoom();
       }

@@ -231,8 +231,11 @@
       }
 
       if (topUserLabel) {
-        if (signedIn && session.picture) {
-          topUserLabel.innerHTML = `<img class="top-user-avatar" src="${escapeHtml(session.picture)}" alt="" /> ${escapeHtml(session.name)}`;
+        const safePic = (signedIn && session.picture && global.MindfluxCore?.sanitizeUrl)
+          ? global.MindfluxCore.sanitizeUrl(session.picture)
+          : (signedIn && /^https:\/\//i.test(String(session.picture || '')) ? session.picture : '');
+        if (signedIn && safePic) {
+          topUserLabel.innerHTML = `<img class="top-user-avatar" src="${escapeHtml(safePic)}" alt="" /> ${escapeHtml(session.name)}`;
         } else {
           topUserLabel.textContent = signedIn ? `${session.avatar || '🌟'} ${session.name}` : '👤 Guest';
         }

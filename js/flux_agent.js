@@ -449,13 +449,22 @@
         };
       }
 
-      // 2. Direct Add Sticky / Big Note / Reminder commands
-      const remindCmd = q.match(/^(?:remind\s+me\s+(?:to\s+)?|add\s+a?\s*reminder\s*(?:to|for)?\s+)(.+)$/i);
+      // 2. Direct Add Sticky / Big Note / Reminder commands (with typo-tolerant multi-intent fallback)
+      const remindCmd = q.match(/^(?:remind|remidn\w*|remnd\w*)\s+me\s+(?:to\s+)?(.+)$|^(?:add|create|set)\s+a?\s*rem[a-z]*\s*(?:to|for)?\s+(.+)$/i);
       if (remindCmd && bridge && typeof bridge.addReminder === 'function') {
-        const cleanRem = global.MindfluxEngine && typeof global.MindfluxEngine.polishTitle === 'function'
-          ? global.MindfluxEngine.polishTitle(remindCmd[1].trim())
-          : remindCmd[1].trim();
-        bridge.addReminder(cleanRem, remindCmd[1].trim());
+        const rawPayload = (remindCmd[1] || remindCmd[2] || '').trim();
+        const structured = global.MindfluxCore?.analyzePromptStructured
+          ? global.MindfluxCore.analyzePromptStructured(q, new Date())
+          : null;
+        if (structured && (structured.reminders.length > 0 || structured.notes.length > 0)) {
+          structured.reminders.forEach((r) => bridge.addReminder(r.title, q, { dueAt: r.dueAt, recurrence: r.recurrence }));
+          structured.notes.forEach((n) => bridge.addNote(n, false));
+          return {
+            text: `🔔 Processed **${structured.reminders.length}** reminder(s) and **${structured.notes.length}** note(s) via **Offline Semantic Engine**!`,
+          };
+        }
+        const cleanRem = global.MindfluxEngine?.polishTitle ? global.MindfluxEngine.polishTitle(rawPayload) : rawPayload;
+        bridge.addReminder(cleanRem, rawPayload);
         return {
           text: `🔔 Set a clean reminder for **"${cleanRem}"**!`,
         };
@@ -695,13 +704,13 @@
       if (replyTimer) clearTimeout(replyTimer);
       replyTimer = setTimeout(() => {
         const res = buildReply(clean);
-        setMood('talking', 'ANSWERING...');
+        setMood('talking', 'OFFLINE ENGINE');
         appendMessage('bot', res.text, res.actions);
         if (global.MindfluxAudio) global.MindfluxAudio.playPop();
         setTimeout(() => {
-          setMood('idle', 'ONLINE · READY TO HELP');
+          setMood('idle', 'OFFLINE ENGINE · READY');
         }, 900);
-      }, 260);
+      }, 220);
     }
 
     launcher.addEventListener('click', togglePanel);

@@ -4,6 +4,8 @@
 (function (global) {
   'use strict';
 
+  const MARIMBA_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 987.77];
+
   class TactileAudio {
     constructor() {
       this.ctx = null;
@@ -16,6 +18,9 @@
       this.ambientGain = null;
       this.ambientAudioEl = null;
       this.ambientReqId = 0;
+      this._clickIdx = 0;
+      this._lastFxAt = 0;
+      this._globalBound = false;
     }
 
     ensureContext() {
@@ -34,25 +39,112 @@
       this.enabled = Boolean(val);
     }
 
+    _markFx() {
+      this._lastFxAt = typeof global.performance?.now === 'function' ? global.performance.now() : Date.now();
+    }
+
+    /**
+     * Soft creamy mechanical-kalimba tap with warm low-passed body and subtle pentatonic harmonic.
+     */
     playClick() {
+      this._markFx();
+      if (!this.enabled) return;
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      // 1. Creamy tactile low-mid wood tap
+      const body = ctx.createOscillator();
+      const bodyFlt = ctx.createBiquadFilter();
+      const bodyGain = ctx.createGain();
+      body.type = 'sine';
+      body.frequency.setValueAtTime(290, now);
+      body.frequency.exponentialRampToValueAtTime(115, now + 0.032);
+      bodyFlt.type = 'lowpass';
+      bodyFlt.frequency.value = 1150;
+      bodyGain.gain.setValueAtTime(0.001, now);
+      bodyGain.gain.linearRampToValueAtTime(0.085, now + 0.004);
+      bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.042);
+      body.connect(bodyFlt);
+      bodyFlt.connect(bodyGain);
+      bodyGain.connect(ctx.destination);
+      body.start(now);
+      body.stop(now + 0.046);
+
+      // 2. Subtle pastel kalimba overtone rotating gently across Cmaj9 notes
+      const noteFreq = MARIMBA_SCALE[this._clickIdx % MARIMBA_SCALE.length];
+      this._clickIdx += 1;
+      const chime = ctx.createOscillator();
+      const chimeFlt = ctx.createBiquadFilter();
+      const chimeGain = ctx.createGain();
+      chime.type = 'triangle';
+      chime.frequency.setValueAtTime(noteFreq, now);
+      chimeFlt.type = 'lowpass';
+      chimeFlt.frequency.value = 2200;
+      chimeGain.gain.setValueAtTime(0.001, now);
+      chimeGain.gain.linearRampToValueAtTime(0.026, now + 0.005);
+      chimeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      chime.connect(chimeFlt);
+      chimeFlt.connect(chimeGain);
+      chimeGain.connect(ctx.destination);
+      chime.start(now);
+      chime.stop(now + 0.08);
+    }
+
+    /**
+     * Bright pastel dual-note glass bell confirmation for switches, tabs & selections.
+     */
+    playSelect() {
+      this._markFx();
+      if (!this.enabled) return;
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [587.33, 880].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const flt = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        const t = now + i * 0.028;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        flt.type = 'lowpass';
+        flt.frequency.value = 2600;
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(i === 0 ? 0.045 : 0.055, t + 0.005);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+        osc.connect(flt);
+        flt.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.1);
+      });
+    }
+
+    /**
+     * Gentle downward marimba droplet when unchecking or collapsing.
+     */
+    playUncheck() {
+      this._markFx();
       if (!this.enabled) return;
       const ctx = this.ensureContext();
       if (!ctx) return;
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(520, now);
-      osc.frequency.exponentialRampToValueAtTime(160, now + 0.045);
-      gain.gain.setValueAtTime(0.11, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(240, now + 0.06);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.055, now + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.055);
+      osc.stop(now + 0.075);
     }
 
     playPress() {
+      this._markFx();
       if (!this.enabled) return;
       const ctx = this.ensureContext();
       if (!ctx) return;
@@ -61,84 +153,143 @@
       const sub = ctx.createOscillator();
       const subGain = ctx.createGain();
       sub.type = 'sine';
-      sub.frequency.setValueAtTime(150, now);
-      sub.frequency.exponentialRampToValueAtTime(46, now + 0.16);
-      subGain.gain.setValueAtTime(0.24, now);
+      sub.frequency.setValueAtTime(145, now);
+      sub.frequency.exponentialRampToValueAtTime(52, now + 0.16);
+      subGain.gain.setValueAtTime(0.001, now);
+      subGain.gain.linearRampToValueAtTime(0.18, now + 0.008);
       subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
       sub.connect(subGain);
       subGain.connect(ctx.destination);
       sub.start(now);
       sub.stop(now + 0.19);
 
-      [330, 440, 660].forEach((freq, idx) => {
+      // Warm Cmaj9 bloom through a gentle lowpass filter
+      [261.63, 392.0, 493.88, 587.33, 659.25].forEach((freq, idx) => {
         const osc = ctx.createOscillator();
+        const flt = ctx.createBiquadFilter();
         const gain = ctx.createGain();
-        const t = now + 0.07 + idx * 0.045;
+        const t = now + 0.045 + idx * 0.036;
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(freq, t);
-        gain.gain.setValueAtTime(0.07, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-        osc.connect(gain);
+        flt.type = 'lowpass';
+        flt.frequency.value = 1850;
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.055, t + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+        osc.connect(flt);
+        flt.connect(gain);
         gain.connect(ctx.destination);
         osc.start(t);
-        osc.stop(t + 0.17);
+        osc.stop(t + 0.25);
       });
     }
 
+    /**
+     * Warm felt ink-stamp thump (smooth triangle body — zero harsh buzzer waves).
+     */
     playStamp() {
+      this._markFx();
       if (!this.enabled) return;
       const ctx = this.ensureContext();
       if (!ctx) return;
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
+      const flt = ctx.createBiquadFilter();
       const gain = ctx.createGain();
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(240, now);
-      osc.frequency.exponentialRampToValueAtTime(95, now + 0.08);
-      gain.gain.setValueAtTime(0.08, now);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(210, now);
+      osc.frequency.exponentialRampToValueAtTime(76, now + 0.075);
+      flt.type = 'lowpass';
+      flt.frequency.value = 900;
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.11, now + 0.005);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      osc.connect(gain);
+      osc.connect(flt);
+      flt.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 0.095);
     }
 
+    /**
+     * Crisp bubbly water-drop confirm sound with harmonic overtone shimmer.
+     */
     playPop() {
+      this._markFx();
       if (!this.enabled) return;
       const ctx = this.ensureContext();
       if (!ctx) return;
       const now = ctx.currentTime;
+
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(360, now);
+      osc.frequency.setValueAtTime(380, now);
       osc.frequency.exponentialRampToValueAtTime(760, now + 0.065);
-      gain.gain.setValueAtTime(0.10, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.085, now + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.08);
+      osc.stop(now + 0.09);
+
+      const over = ctx.createOscillator();
+      const overGain = ctx.createGain();
+      over.type = 'sine';
+      over.frequency.setValueAtTime(1140, now + 0.015);
+      overGain.gain.setValueAtTime(0.001, now + 0.015);
+      overGain.gain.linearRampToValueAtTime(0.032, now + 0.025);
+      overGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      over.connect(overGain);
+      overGain.connect(ctx.destination);
+      over.start(now + 0.015);
+      over.stop(now + 0.12);
     }
 
     playVictory() {
+      this._markFx();
       if (!this.enabled) return;
       const ctx = this.ensureContext();
       if (!ctx) return;
       const now = ctx.currentTime;
-      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      [523.25, 659.25, 783.99, 987.77, 1046.5].forEach((freq, i) => {
         const osc = ctx.createOscillator();
+        const flt = ctx.createBiquadFilter();
         const gain = ctx.createGain();
-        const t = now + i * 0.075;
+        const t = now + i * 0.068;
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(freq, t);
-        gain.gain.setValueAtTime(0.11, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-        osc.connect(gain);
+        flt.type = 'lowpass';
+        flt.frequency.value = 2800;
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.085, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+        osc.connect(flt);
+        flt.connect(gain);
         gain.connect(ctx.destination);
         osc.start(t);
-        osc.stop(t + 0.29);
+        osc.stop(t + 0.32);
       });
+    }
+
+    bindGlobalClickAudio() {
+      if (this._globalBound || typeof global.document === 'undefined') return;
+      this._globalBound = true;
+      global.document.addEventListener('click', (ev) => {
+        if (!this.enabled || !ev.isTrusted) return;
+        const hit = ev.target?.closest?.(
+          'button, [role="button"], select, summary, input[type="checkbox"], input[type="radio"], a.btn, [data-cal-day]'
+        );
+        if (!hit || hit.disabled) return;
+        const now = typeof global.performance?.now === 'function' ? global.performance.now() : Date.now();
+        if (now - this._lastFxAt < 80) return;
+        if (hit.classList.contains('view-btn') || hit.classList.contains('proj-pill') || hit.dataset.megaTheme) {
+          this.playSelect();
+        } else {
+          this.playClick();
+        }
+      }, false);
     }
 
     stopAmbient() {
@@ -393,4 +544,5 @@
   }
 
   global.MindfluxAudio = new TactileAudio();
+  global.MindfluxAudio.bindGlobalClickAudio();
 })(window);

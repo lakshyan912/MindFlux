@@ -187,76 +187,105 @@
     return getCloudConfig();
   }
 
-  async function firebaseRoomPut(roomCode, payload) {
+  async function firebaseRoomPut(roomCode, payload, authToken) {
     const cfg = getCloudConfig();
     if (!cfg.firebaseDbUrl || !roomCode) return false;
     const safeRoom = encodeURIComponent(roomCode.replace(/[^A-Za-z0-9_-]/g, ''));
+    const authQs = authToken ? `?auth=${encodeURIComponent(authToken)}` : '';
     try {
-      const resp = await fetch(`${cfg.firebaseDbUrl}/mindflux_rooms/${safeRoom}.json`, {
+      const resp = await fetch(`${cfg.firebaseDbUrl}/mindflux_rooms/${safeRoom}.json${authQs}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (!resp.ok) {
+        global.MindfluxTelemetry?.recordSync?.(false, `Room PUT failed (${resp.status})`);
+      } else {
+        global.MindfluxTelemetry?.recordSync?.(true, 'Room synced');
+      }
       return resp.ok;
     } catch (_) {
+      global.MindfluxTelemetry?.recordSync?.(false, 'Room PUT network error');
       return false;
     }
   }
 
-  async function firebaseRoomGet(roomCode) {
+  async function firebaseRoomGet(roomCode, authToken) {
     const cfg = getCloudConfig();
     if (!cfg.firebaseDbUrl || !roomCode) return null;
     const safeRoom = encodeURIComponent(roomCode.replace(/[^A-Za-z0-9_-]/g, ''));
+    const authQs = authToken ? `?auth=${encodeURIComponent(authToken)}` : '';
     try {
-      const resp = await fetch(`${cfg.firebaseDbUrl}/mindflux_rooms/${safeRoom}.json`);
-      if (!resp.ok) return null;
+      const resp = await fetch(`${cfg.firebaseDbUrl}/mindflux_rooms/${safeRoom}.json${authQs}`);
+      if (!resp.ok) {
+        global.MindfluxTelemetry?.recordSync?.(false, `Room GET failed (${resp.status})`);
+        return null;
+      }
       return await resp.json();
     } catch (_) {
+      global.MindfluxTelemetry?.recordSync?.(false, 'Room GET network error');
       return null;
     }
   }
 
   async function callGeminiMultimodal({ prompt, imageDataUrl }) {
     const cfg = getCloudConfig();
-    if (!cfg.aiProxyUrl && !cfg.sessionGeminiKey) {
-      return { ok: false, reason: 'no_endpoint' };
-    }
+    const endpoint = cfg.aiProxyUrl || '/api/ai/analyze';
 
     const base64Match = String(imageDataUrl || '').match(/^data:([^;]+);base64,(.+)$/);
-    if (!base64Match) return { ok: false, reason: 'invalid_image' };
-    const [, mimeType, b64] = base64Match;
+    if (!base64Match && !cfg.aiProxyUrl && !cfg.sessionGeminiKey) {
+      global.MindfluxTelemetry?.recordAi?.(false, 'AI offline fallback (no endpoint)');
+      return { ok: false, reason: 'no_endpoint', mode: 'offline' };
+    }
+    const [, mimeType, b64] = base64Match || ['', '', ''];
 
     try {
-      if (cfg.aiProxyUrl) {
-        const resp = await fetch(cfg.aiProxyUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt, mimeType, imageBase64: b64 }),
-        });
-        if (!resp.ok) return { ok: false, reason: `proxy_${resp.status}` };
-        const json = await resp.json();
-        return { ok: true, text: String(json.text || json.summary || '').trim(), mode: 'proxy' };
-      }
-
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.sessionGeminiKey)}`;
-      const resp = await fetch(url, {
+      // Prefer server-side proxy endpoint so private API keys never live in frontend code
+      const resp = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: prompt },
-              { inline_data: { mime_type: mimeType, data: b64 } },
-            ],
-          }],
-        }),
+        body: JSON.stringify({ prompt, mimeType, imageBase64: b64 }),
       });
-      if (!resp.ok) return { ok: false, reason: `gemini_${resp.status}` };
-      const data = await resp.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      return { ok: Boolean(text.trim()), text: text.trim(), mode: 'gemini' };
+      if (resp.ok) {
+        const json = await resp.json();
+        const text = String(json.text || json.summary || '').trim();
+        if (text) {
+          global.MindfluxTelemetry?.recordAi?.(true, 'Proxy AI response received');
+          return { ok: true, text, mode: 'ai' };
+        }
+      }
+
+      // Optional user-provided session-only key fallback (never shipped in source code)
+      if (cfg.sessionGeminiKey && base64Match) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.sessionGeminiKey)}`;
+        const gResp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: mimeType, data: b64 } },
+              ],
+            }],
+          }),
+        });
+        if (!gResp.ok) {
+          global.MindfluxTelemetry?.recordAi?.(false, `Gemini error (${gResp.status})`);
+          return { ok: false, reason: `gemini_${gResp.status}`, mode: 'offline' };
+        }
+        const data = await gResp.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const ok = Boolean(text.trim());
+        global.MindfluxTelemetry?.recordAi?.(ok, ok ? 'Session Gemini response' : 'Empty Gemini response');
+        return { ok, text: text.trim(), mode: ok ? 'ai' : 'offline' };
+      }
+
+      global.MindfluxTelemetry?.recordAi?.(false, `AI proxy unavailable (${resp.status})`);
+      return { ok: false, reason: `proxy_${resp.status}`, mode: 'offline' };
     } catch (_) {
-      return { ok: false, reason: 'network_error' };
+      global.MindfluxTelemetry?.recordAi?.(false, 'AI network error — offline fallback');
+      return { ok: false, reason: 'network_error', mode: 'offline' };
     }
   }
 
@@ -383,6 +412,7 @@
         return { ok: true, exists: false, updatedAt: 0, payload: null };
       }
       if (!resp.ok) {
+        global.MindfluxTelemetry?.recordSync?.(false, `Firestore read (${resp.status})`);
         return { ok: false, status: resp.status, reason: `firestore_get_${resp.status}` };
       }
       const doc = await resp.json();
@@ -392,8 +422,10 @@
       const email = normalizeAccountEmail(fields.email?.stringValue || '');
       const payloadStr = fields.payloadJson?.stringValue || '';
       const payload = payloadStr ? JSON.parse(payloadStr) : null;
+      global.MindfluxTelemetry?.recordSync?.(true, 'Firestore pull OK');
       return { ok: true, exists: Boolean(payload), updatedAt, email, payload };
     } catch (err) {
+      global.MindfluxTelemetry?.recordSync?.(false, 'Firestore pull network error');
       return { ok: false, reason: 'network_error', detail: String(err?.message || err) };
     }
   }
@@ -409,7 +441,7 @@
         fields: {
           email: { stringValue: normalizeAccountEmail(email) },
           updatedAt: { integerValue: String(ts) },
-          schemaVersion: { integerValue: '1' },
+          schemaVersion: { integerValue: '2' },
           payloadJson: { stringValue: payloadJson },
         },
       };
@@ -422,11 +454,58 @@
         body: JSON.stringify(body),
       });
       if (!resp.ok) {
+        global.MindfluxTelemetry?.recordSync?.(false, `Firestore write (${resp.status})`);
         return { ok: false, status: resp.status, reason: `firestore_patch_${resp.status}` };
       }
+      global.MindfluxTelemetry?.recordSync?.(true, 'Firestore save OK');
       return { ok: true, updatedAt: ts, bytes: payloadJson.length };
     } catch (err) {
+      global.MindfluxTelemetry?.recordSync?.(false, 'Firestore write network error');
       return { ok: false, reason: 'network_error', detail: String(err?.message || err) };
+    }
+  }
+
+  async function analyzePromptWithAi(rawText, options = {}) {
+    const cfg = getCloudConfig();
+    const t0 = typeof global.performance?.now === 'function' ? global.performance.now() : Date.now();
+    const localStructured = global.MindfluxCore?.analyzePromptStructured
+      ? global.MindfluxCore.analyzePromptStructured(rawText, options.nowRef)
+      : null;
+
+    const endpoint = cfg.aiProxyUrl || (typeof global.location?.origin === 'string' && /^https?:/i.test(global.location.protocol || '') && !/github\.io$/i.test(global.location.hostname || '') ? '/api/ai/analyze' : '');
+    if (!endpoint || (typeof global.navigator !== 'undefined' && global.navigator.onLine === false)) {
+      const dt = (typeof global.performance?.now === 'function' ? global.performance.now() : Date.now()) - t0;
+      global.MindfluxTelemetry?.recordPerf?.('ai_offline_parse', dt);
+      return { ok: true, mode: 'offline', structured: localStructured, reason: endpoint ? 'offline_network' : 'offline_local_engine' };
+    }
+
+    try {
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      const to = ctrl ? setTimeout(() => ctrl.abort(), 3200) : null;
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: String(rawText || '').slice(0, 8000), structured: true }),
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+      if (to) clearTimeout(to);
+      const dt = (typeof global.performance?.now === 'function' ? global.performance.now() : Date.now()) - t0;
+      if (resp.ok) {
+        const json = await resp.json();
+        const structured = json?.structured && global.MindfluxCore?.validateAiPayload
+          ? global.MindfluxCore.validateAiPayload({ ...json.structured, mode: 'ai' })
+          : null;
+        if (structured) {
+          global.MindfluxTelemetry?.recordAi?.(true, `AI structured response (${Math.round(dt)}ms)`);
+          global.MindfluxTelemetry?.recordPerf?.('ai_cloud_parse', dt);
+          return { ok: true, mode: 'ai', structured };
+        }
+      }
+      global.MindfluxTelemetry?.recordAi?.(false, `AI fallback (${resp.status})`);
+      return { ok: true, mode: 'offline', structured: localStructured, reason: `fallback_${resp.status}` };
+    } catch (_) {
+      global.MindfluxTelemetry?.recordAi?.(false, 'AI unreachable — offline semantic fallback');
+      return { ok: true, mode: 'offline', structured: localStructured, reason: 'network_fallback' };
     }
   }
 
@@ -469,8 +548,12 @@
       const y = Number(dateOnly[1]);
       const m = Number(dateOnly[2]);
       const d = Number(dateOnly[3]);
+      const dt = new Date(y, m - 1, d, 12, 0, 0);
+      if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
+        return null; // Reject invalid calendar dates (e.g., 2026-02-30)
+      }
       return {
-        dt: new Date(y, m - 1, d, 12, 0, 0),
+        dt,
         y,
         m,
         d,
@@ -538,6 +621,7 @@
     firebaseRoomPut,
     firebaseRoomGet,
     callGeminiMultimodal,
+    analyzePromptWithAi,
     setActiveAccount,
     getActiveAccountEmail,
     normalizeAccountEmail,

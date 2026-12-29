@@ -3,16 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#111111" />
+  <meta name="description" content="MindFlux — Turn messy brain dumps into color-coded Sticky Notes, Hero Missions, Mindmaps, Scheduled Calendars, and Achievement Portfolios." />
+  <link rel="manifest" href="manifest.json" />
   <title>MINDFLUX — Interactive Study Desk &amp; Idea Playground</title>
   <link rel="icon" type="image/png" href="logo.png" />
   <link rel="apple-touch-icon" href="logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&family=Fredoka:wght@500;600;700&family=IBM+Plex+Mono:wght@500;700&family=Nunito:wght@600;700;800&family=Patrick+Hand&family=Quicksand:wght@500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261227t" />
+  <link rel="stylesheet" href="styles.css?v=20261229b" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
+  <a href="#workMainContent" class="skip-link">Skip to workspace</a>
   <!-- Seasonal Falling Particles Overlay (never blocks clicks) -->
   <canvas id="seasonCanvas" class="season-canvas" aria-hidden="true"></canvas>
 
@@ -206,7 +210,13 @@
     </div>
   </header>
 
-  <main class="shell">
+  <main id="workMainContent" class="shell">
+    <!-- PWA OFFLINE & SAFE UPDATE BANNER -->
+    <div id="pwaStatusBanner" class="pwa-status-banner hidden" role="status" aria-live="polite">
+      <span id="pwaStatusText" class="mono-meta" style="font-weight:700;"></span>
+      <button id="pwaUpdateNowBtn" class="btn btn-lime btn-xs hidden" type="button">🔄 UPDATE NOW</button>
+    </div>
+
     <!-- SECTION 1: MINDFLUX MODULES BAR (NOW INCLUDING FLUX AGENT!) -->
     <nav id="ecosystemDock" class="ecosystem-dock modules-dock card-brutal" aria-label="MindFlux Creative Modules">
       <span class="dock-section-tag">✨ MODULES</span>
@@ -268,7 +278,16 @@
         <button id="exportMdBtn" class="btn btn-yellow btn-xs" type="button" title="Copy all stickies, missions &amp; reminders">
           📋 COPY ALL
         </button>
-        <button type="button" id="cloudSetupBtn" class="btn btn-cream btn-xs" title="Optional Firebase &amp; Gemini Multimodal Cloud Sync">
+        <button id="undoBtn" class="btn btn-cream btn-xs" type="button" title="Undo last action (Ctrl/Cmd+Z)" disabled>
+          ↩️ UNDO
+        </button>
+        <button id="redoBtn" class="btn btn-cream btn-xs" type="button" title="Redo undone action (Ctrl/Cmd+Shift+Z)" disabled>
+          ↪️ REDO
+        </button>
+        <button id="openTrashBtn" class="btn btn-cream btn-xs" type="button" title="Recover deleted missions, notes, projects, or reminders">
+          🗑️ TRASH (<span id="trashNavCount">0</span>)
+        </button>
+        <button type="button" id="cloudSetupBtn" class="btn btn-cream btn-xs" title="Cloud Sync, Privacy &amp; Diagnostics">
           ☁️ CLOUD &amp; AI
         </button>
       </div>
@@ -295,9 +314,24 @@
         <input id="remNoteInput" type="text" placeholder="Exact place, room, or details (optional)..." maxlength="140" />
         <div class="note-composer-controls">
           <input id="remDateTimeInput" type="datetime-local" class="brutal-select" aria-label="Exact reminder date and time" />
+          <select id="remRecurrenceSelect" class="brutal-select" aria-label="Repeat frequency" title="Optional repeat schedule">
+            <option value="">🔁 No Repeat</option>
+            <option value="daily">🔁 Daily</option>
+            <option value="weekdays">💼 Weekdays</option>
+            <option value="weekly">📅 Weekly</option>
+            <option value="monthly">🗓️ Monthly</option>
+          </select>
+          <select id="remDurationSelect" class="brutal-select" aria-label="Event duration" title="Used for conflict checks">
+            <option value="15">⏱️ 15m</option>
+            <option value="30" selected>⏱️ 30m</option>
+            <option value="60">⏱️ 60m</option>
+            <option value="90">⏱️ 90m</option>
+          </select>
           <button type="submit" class="btn btn-yellow btn-xs">SET REMINDER</button>
         </div>
       </form>
+      <div id="reminderConflictWarning" class="eco-suggestion-banner hidden" style="margin-top:8px;" role="alert"></div>
+      <div id="notifStatusNote" class="mono-meta" style="margin-top:6px;"></div>
 
       <div id="remindersList" class="reminders-grid"></div>
     </section>
@@ -334,8 +368,8 @@
             <button type="button" class="flux-date-chip" data-flux-date-mode="today">☀️ TODAY</button>
             <button type="button" class="flux-date-chip" data-flux-date-mode="tomorrow">🌅 TOMORROW</button>
             <input id="playgroundDateInput" class="playground-date-input" type="date" aria-label="Pick exact calendar date" title="Pick a calendar date (leave blank to ask on FLUX IT!)" />
-            <select id="playgroundProjectSelect" class="playground-proj-select" aria-label="Assign idea to project group" title="Assign this idea to a Project Group">
-              <option value="">📁 No Project</option>
+            <select id="playgroundProjectSelect" class="playground-proj-select" aria-label="Assign idea to project group" title="Auto-saves started/incomplete ideas as a Project Group">
+              <option value="">✨ Auto-Save Project</option>
             </select>
           </div>
           <div class="textarea-footer">
@@ -549,13 +583,23 @@
             </button>
           </div>
 
-          <button id="expandBoardBtn" class="btn btn-yellow btn-sm" type="button">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:4px;"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-            EXPAND BOARD
-          </button>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-left:auto;">
+            <span id="aiModeBadge" class="badge-brutal" title="Shows whether cloud AI proxy or local semantic engine processed your ideas">📴 OFFLINE AI READY</span>
+            <button id="expandBoardBtn" class="btn btn-yellow btn-sm" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:4px;"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              EXPAND BOARD
+            </button>
+          </div>
         </section>
 
-        <div id="colorLegendStrip" class="color-legend-strip" style="margin-bottom:8px;" title="Click to customize category sticky color codes"></div>
+        <section id="megaBoardColorBar" class="mega-board-color-bar" aria-label="Change colors from Mega Board">
+          <span class="mono-meta" style="font-weight:700;">🎨 BOARD COLORS:</span>
+          <div id="megaColorSwatches" class="mega-color-swatches"></div>
+          <button id="megaBoardSurfaceBtn" class="mini-btn" type="button" title="Toggle Whiteboard / Chalkboard">🪧 Whiteboard</button>
+          <button id="megaAllColorsBtn" class="mini-btn" type="button" title="Open full Color &amp; Room Settings">⚙️ More</button>
+        </section>
+
+        <div id="colorLegendStrip" class="color-legend-strip" style="margin-bottom:8px;" title="Click any category chip to change its sticky color"></div>
 
         <!-- MICRO-SPRINT BANNER -->
         <section id="sprintSection" class="sprint-banner card-brutal hidden" aria-label="15-minute micro sprint">
@@ -702,13 +746,19 @@
           <span class="mono-meta">Drag nodes • Expand ideas • Reorganize branches</span>
         </div>
         <div class="canvas-toolbar-right">
+          <button id="mmZoomOutBtn" class="mini-btn" type="button" aria-label="Zoom out mindmap">🔍 −</button>
+          <span id="mmZoomLabel" class="mono-meta">100%</span>
+          <button id="mmZoomInBtn" class="mini-btn" type="button" aria-label="Zoom in mindmap">🔍 +</button>
+          <button id="mmZoomResetBtn" class="mini-btn" type="button" aria-label="Reset mindmap zoom and pan">⌖ RESET</button>
           <button id="addMindNodeBtn" class="btn btn-pastel-ice btn-xs" type="button">+ NEW BRANCH</button>
           <button id="reorgMindmapBtn" class="btn btn-lime btn-xs" type="button">↻ REORGANIZE TREE</button>
         </div>
       </div>
       <div id="mindmapSurface" class="mindmap-surface">
-        <svg id="mindmapSvg" class="mindmap-svg"></svg>
-        <div id="mindmapNodesLayer" class="mindmap-nodes-layer"></div>
+        <div id="mindmapPanStage" class="mindmap-pan-stage">
+          <svg id="mindmapSvg" class="mindmap-svg"></svg>
+          <div id="mindmapNodesLayer" class="mindmap-nodes-layer"></div>
+        </div>
       </div>
     </section>
 
@@ -717,15 +767,21 @@
       <div class="canvas-toolbar">
         <div class="canvas-toolbar-left">
           <span class="badge-brutal badge-pastel-mint">🔀 FLOWCHART BUILDER</span>
-          <span class="mono-meta">Reorder steps, flip diamond gates, or add nodes</span>
+          <span class="mono-meta">Drag or pinch to pan/zoom • Reorder steps or add nodes</span>
         </div>
         <div class="canvas-toolbar-right">
+          <button id="flowZoomOutBtn" class="mini-btn" type="button" aria-label="Zoom out flowchart">🔍 −</button>
+          <span id="flowZoomLabel" class="mono-meta">100%</span>
+          <button id="flowZoomInBtn" class="mini-btn" type="button" aria-label="Zoom in flowchart">🔍 +</button>
+          <button id="flowZoomResetBtn" class="mini-btn" type="button" aria-label="Reset flowchart zoom and pan">⌖ RESET</button>
           <button id="copyMermaidBtn" class="btn btn-pastel-lilac btn-xs" type="button">📊 COPY MERMAID</button>
           <button id="addFlowStepBtn" class="btn btn-pastel-ice btn-xs" type="button">+ ADD STEP</button>
           <button id="resetFlowBtn" class="btn btn-cream btn-xs" type="button">↺ REBUILD FROM DUMP</button>
         </div>
       </div>
-      <div id="flowchartTrack" class="flowchart-track"></div>
+      <div id="flowchartViewport" class="flowchart-viewport">
+        <div id="flowchartTrack" class="flowchart-track"></div>
+      </div>
     </section>
 
     <!-- VIEW 5: 3D STUDY FLASHCARDS -->
@@ -889,9 +945,28 @@
         <div class="settings-block settings-row-between">
           <div>
             <h3>TACTILE CLICK &amp; PRESS SFX</h3>
-            <p class="settings-hint">Mechanical clicks, hydraulic thump, and stamps</p>
+            <p class="settings-hint">Soft aesthetic marimba clicks, bubbly pops, and warm stamps</p>
           </div>
           <button id="soundToggleBtn" class="btn btn-lime btn-sm" type="button">🔊 SFX: ON</button>
+        </div>
+
+        <div class="settings-block settings-row-between">
+          <div>
+            <h3>REDUCED MOTION (ACCESSIBILITY)</h3>
+            <p class="settings-hint">Minimize floating animations &amp; card motion across the app</p>
+          </div>
+          <button id="reducedMotionToggleBtn" class="btn btn-cream btn-sm" type="button">🪶 REDUCED MOTION: OFF</button>
+        </div>
+
+        <div class="settings-block settings-row-between">
+          <div>
+            <h3>BROWSER REMINDER NOTIFICATIONS</h3>
+            <p class="settings-hint">Alerts work while MindFlux is open or installed as a PWA (no push server runs when all browser windows are force-closed)</p>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button id="notifPermissionBtn" class="btn btn-pastel-ice btn-xs" type="button">🔔 ENABLE ALERTS</button>
+            <button id="notifTestBtn" class="btn btn-cream btn-xs" type="button">🧪 TEST</button>
+          </div>
         </div>
 
         <div class="settings-block settings-row-between">
@@ -1362,6 +1437,37 @@
           <input id="cloudGeminiKeyInput" class="ask-prompt-input" type="password" autocomplete="off" placeholder="Optional session token..." />
           <button type="submit" class="btn btn-lime btn-sm">💾 SAVE CLOUD PREFERENCES</button>
         </form>
+        <section id="diagnosticsPanel" class="eco-form-card" style="margin-top:12px;" aria-label="System Diagnostics">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <strong style="font-size:0.85rem;">🩺 System Diagnostics &amp; XP Integrity</strong>
+            <button type="button" id="refreshDiagnosticsBtn" class="mini-btn">↻ Refresh</button>
+          </div>
+          <div id="diagnosticsSummary" class="mono-meta" style="font-size:0.75rem; line-height:1.5;">
+            AI, sync, and notification health metrics will appear here.
+          </div>
+          <div id="diagnosticsLogList" class="diag-log-list"></div>
+          <div id="xpLedgerPanel" class="diag-log-list" style="margin-top:6px;"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- RECOVERABLE TRASH MODAL -->
+  <div id="trashModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="trashModalTitle">
+    <div class="modal-sheet card-brutal" style="max-width:560px;">
+      <div class="modal-header">
+        <div>
+          <span class="step-stamp">DATA RECOVERY</span>
+          <h2 id="trashModalTitle">🗑️ Recoverable Trash</h2>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button id="emptyTrashBtn" class="btn btn-coral btn-xs" type="button">🧹 EMPTY</button>
+          <button id="closeTrashBtn" class="btn btn-cream btn-sm" type="button">✕ CLOSE</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <p class="settings-hint" style="margin:0 0 10px;">Deleted tasks, sticky notes, reminders, and projects stay here so you can restore them anytime.</p>
+        <div id="trashItemsList" class="reminders-grid"></div>
       </div>
     </div>
   </div>
@@ -1370,19 +1476,20 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="js/sound.js"></script>
-  <script src="js/autocorrect.js"></script>
-  <script src="js/synthesizer.js?v=20261227t"></script>
-  <script src="js/auth_config.js?v=20261227t"></script>
-  <script src="js/cloud_bridge.js?v=20261227t"></script>
-  <script src="js/flux_capsule.js?v=20261227t"></script>
-  <script src="js/flux_vault.js?v=20261227t"></script>
-  <script src="js/flux_together.js?v=20261227t"></script>
-  <script src="js/flux_replay.js?v=20261227t"></script>
-  <script src="js/snap_flux.js?v=20261227t"></script>
-  <script src="js/flux_calendar.js?v=20261227t"></script>
-  <script src="js/auth_home.js?v=20261227t"></script>
-  <script src="js/app.js?v=20261227t"></script>
-  <script src="js/flux_agent.js?v=20261227t"></script>
+  <script src="js/mindflux_core.js?v=20261229b"></script>
+  <script src="js/sound.js?v=20261229b"></script>
+  <script src="js/autocorrect.js?v=20261229b"></script>
+  <script src="js/synthesizer.js?v=20261229b"></script>
+  <script src="js/auth_config.js?v=20261229b"></script>
+  <script src="js/cloud_bridge.js?v=20261229b"></script>
+  <script src="js/flux_capsule.js?v=20261229b"></script>
+  <script src="js/flux_vault.js?v=20261229b"></script>
+  <script src="js/flux_together.js?v=20261229b"></script>
+  <script src="js/flux_replay.js?v=20261229b"></script>
+  <script src="js/snap_flux.js?v=20261229b"></script>
+  <script src="js/flux_calendar.js?v=20261229b"></script>
+  <script src="js/auth_home.js?v=20261229b"></script>
+  <script src="js/app.js?v=20261229b"></script>
+  <script src="js/flux_agent.js?v=20261229b"></script>
 </body>
 </html>

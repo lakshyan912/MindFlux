@@ -238,7 +238,7 @@
 
       const list = all.filter((it) => {
         const d = it.dateKey || tk;
-        if (agendaMode === 'today') return d === tk;
+        if (agendaMode === 'today') return d === tk || (!it.done && d < tk);
         return d >= tk && d <= weekEnd;
       }).sort((a, b) => Number(a.done) - Number(b.done) || importanceMeta(b.importance).rank - importanceMeta(a.importance).rank || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0) || (a.dateKey || '').localeCompare(b.dateKey || ''));
 
@@ -262,6 +262,7 @@
 
       agendaListEl.innerHTML = list.map((it) => {
         const imp = importanceMeta(it.importance);
+        const overdue = !it.done && (it.dateKey || tk) < tk;
         return `
           <article class="agenda-task-row ${it.done ? 'is-done' : ''}" style="background:${escapeHtml(it.bgHex)}; border-left:6px solid ${escapeHtml(it.accentHex)};">
             <button type="button" class="mini-btn agenda-check" data-sched-toggle="${escapeHtml(it.kind)}:${escapeHtml(it.id)}" title="Toggle complete">${it.done ? '✓' : '○'}</button>
@@ -269,6 +270,7 @@
               <div class="agenda-task-title">${escapeHtml(it.emoji)} ${escapeHtml(it.title)}</div>
               <div class="agenda-task-meta">
                 <span class="agenda-imp-pill" style="background:${imp.bg}; color:${imp.color}; border-color:${imp.color};">${imp.label}</span>
+                ${overdue ? '<span class="agenda-imp-pill" style="background:#FEE2E2; color:#B91C1C; border-color:#B91C1C;">⏰ OVERDUE</span>' : ''}
                 <span class="agenda-cat-pill" style="border-color:${escapeHtml(it.accentHex)};">${escapeHtml(it.catLabel)}</span>
                 ${it.projectLabel ? `<span class="agenda-cat-pill" style="background:${escapeHtml(it.projectBg || '#ede9fe')};">${escapeHtml(it.projectLabel)}</span>` : ''}
                 <span class="agenda-date-chip">${escapeHtml(formatPrettyDate(it.dateKey))}</span>

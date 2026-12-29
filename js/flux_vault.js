@@ -408,7 +408,7 @@
 
       if (global.MindfluxAudio) global.MindfluxAudio.playVictory();
       if (global.MindfluxAppBridge) {
-        global.MindfluxAppBridge.awardXp(20, `Saved Achievement to Vault: ${title}`);
+        global.MindfluxAppBridge.awardXp(20, `Saved Achievement to Vault: ${title}`, `vault_add:${item.id}`);
         global.MindfluxAppBridge.recordActivity('vault_added', title);
       }
       renderItems();

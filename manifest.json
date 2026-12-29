@@ -1,0 +1,31 @@
+{
+  "name": "MindFlux — Study Desk & Idea Playground",
+  "short_name": "MindFlux",
+  "description": "Turn messy brain dumps into color-coded Sticky Notes, Hero Missions, Mindmaps, Calendars, Flashcards, and collaborative desks.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FFFDF7",
+  "theme_color": "#111111",
+  "icons": [
+    {
+      "src": "logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "flux-it-icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Idea Playground",
+      "short_name": "Playground",
+      "url": "./index.html#/dashboard"
+    }
+  ]
+}

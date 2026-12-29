@@ -1,0 +1,12 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "mindflux_rooms": {
+      "$roomCode": {
+        ".read": "auth != null && $roomCode.matches(/^FLUX-[A-Z0-9]{4}-[A-Z0-9]{4}$/)",
+        ".write": "auth != null && $roomCode.matches(/^FLUX-[A-Z0-9]{4}-[A-Z0-9]{4}$/) && newData.hasChildren(['code', 'updatedAt', 'members', 'stickies']) && (!data.exists() || data.child('hostUid').val() == auth.uid || data.child('members').child(auth.uid).child('role').val() != 'viewer')"
+      }
+    }
+  }
+}

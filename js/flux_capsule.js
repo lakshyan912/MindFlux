@@ -184,7 +184,7 @@
 
       if (global.MindfluxAudio) global.MindfluxAudio.playVictory();
       if (firstOpen && global.MindfluxAppBridge) {
-        global.MindfluxAppBridge.awardXp(15, `Opened Time Capsule: ${cap.title}`);
+        global.MindfluxAppBridge.awardXp(15, `Opened Time Capsule: ${cap.title}`, `capsule_open:${cap.id}`);
         global.MindfluxAppBridge.recordActivity('capsule_opened', cap.title);
       }
 
@@ -288,10 +288,16 @@
       renderList();
       modal.classList.remove('hidden');
       if (global.MindfluxAudio) global.MindfluxAudio.playClick();
+      if (tickTimer) clearInterval(tickTimer);
+      tickTimer = setInterval(refreshCountdownsOnly, 1000);
     }
 
     function closeModal() {
       modal.classList.add('hidden');
+      if (tickTimer) {
+        clearInterval(tickTimer);
+        tickTimer = null;
+      }
     }
 
     modal.querySelectorAll('[data-cap-quick]').forEach((btn) => {
@@ -361,7 +367,7 @@
 
       if (global.MindfluxAudio) global.MindfluxAudio.playPop();
       if (global.MindfluxAppBridge) {
-        global.MindfluxAppBridge.awardXp(10, `Sealed Time Capsule: ${title}`);
+        global.MindfluxAppBridge.awardXp(10, `Sealed Time Capsule: ${title}`, `capsule_create:${rec.id}`);
         global.MindfluxAppBridge.recordActivity('capsule_created', title);
       }
       renderList();
@@ -370,8 +376,8 @@
     openBtns.forEach((b) => b.addEventListener('click', openModal));
     closeBtn?.addEventListener('click', closeModal);
     modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+    global.addEventListener('pagehide', closeModal);
 
-    tickTimer = setInterval(refreshCountdownsOnly, 1000);
     updateNavBadge();
 
     return {
