@@ -475,6 +475,7 @@
     const endpoint = cfg.aiProxyUrl || (typeof global.location?.origin === 'string' && /^https?:/i.test(global.location.protocol || '') && !/github\.io$/i.test(global.location.hostname || '') ? '/api/ai/analyze' : '');
     if (!endpoint || (typeof global.navigator !== 'undefined' && global.navigator.onLine === false)) {
       const dt = (typeof global.performance?.now === 'function' ? global.performance.now() : Date.now()) - t0;
+      global.MindfluxTelemetry?.recordAi?.(false, endpoint ? 'Offline network — local semantic engine' : 'Offline semantic engine active');
       global.MindfluxTelemetry?.recordPerf?.('ai_offline_parse', dt);
       return { ok: true, mode: 'offline', structured: localStructured, reason: endpoint ? 'offline_network' : 'offline_local_engine' };
     }

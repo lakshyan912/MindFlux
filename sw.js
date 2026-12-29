@@ -1,7 +1,7 @@
 /**
  * MindFlux Service Worker — Offline-First Caching, Safe Updates & Notification Delivery
  */
-const CACHE_VERSION = 'mindflux-v20261229-2';
+const CACHE_VERSION = 'mindflux-v20261229-3';
 const CORE_ASSETS = [
   './',
   './index.html',

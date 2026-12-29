@@ -651,6 +651,25 @@
     }
   }
 
+  let lastHistoryBaselineJson = '';
+
+  function performHistoryStep(isRedo) {
+    if (!window.MindfluxHistory) return false;
+    const curJson = lastHistoryBaselineJson || JSON.stringify(serializeStatePayload());
+    const snapJson = isRedo
+      ? window.MindfluxHistory.redo(curJson)
+      : window.MindfluxHistory.undo(curJson);
+    if (!snapJson) return false;
+    const parsed = window.MindfluxCore?.safeJsonParse(snapJson, null);
+    if (!parsed) return false;
+    AudioFX.playSelect();
+    applySavedStateObject(parsed);
+    saveState({ skipHistory: true });
+    renderAll();
+    showToast(isRedo ? '↪️ Redid change' : '↩️ Undid last change');
+    return true;
+  }
+
   function saveState(opts = {}) {
     if (isShowcaseRunning) return;
     try {
@@ -662,8 +681,14 @@
         state.updatedAt = Date.now();
       }
       const payload = serializeStatePayload();
+      const payloadJson = JSON.stringify(payload);
       if (!opts.skipHistory && window.MindfluxHistory) {
-        window.MindfluxHistory.push(JSON.stringify(payload));
+        if (lastHistoryBaselineJson && lastHistoryBaselineJson !== payloadJson) {
+          window.MindfluxHistory.push(lastHistoryBaselineJson);
+        }
+        lastHistoryBaselineJson = payloadJson;
+      } else {
+        lastHistoryBaselineJson = payloadJson;
       }
       writeStateRaw(payload);
       if (!opts.skipCloudPush && window.MindfluxSync?.schedulePush) {
@@ -690,6 +715,7 @@
       }
       applySavedStateObject(saved);
     } catch (_) {}
+    lastHistoryBaselineJson = JSON.stringify(serializeStatePayload());
   }
 
   function resolveSeason() {
@@ -3382,7 +3408,7 @@
       const slots = window.MindfluxCore.suggestTimeSlots(dk, rem.durationMinutes, state.reminders);
       const btns = slots.map((iso) => `<button type="button" class="mini-btn" data-slot-rem="${escapeHtml(rem.id)}" data-slot-iso="${escapeHtml(iso)}">${escapeHtml(formatExactDateTime(iso))}</button>`).join('');
       el.reminderConflictWarning.classList.remove('hidden');
-      el.reminderConflictWarning.innerHTML = `<strong>⚠️ Overlaps "${escapeHtml(conflicts[0].a.id === rem.id ? conflicts[0].b.title : conflicts[0].a.title)}"</strong> — Move to free slot: ${btns}`;
+      el.reminderConflictWarning.innerHTML = `<div><strong>⚠️ Overlaps "${escapeHtml(conflicts[0].a.id === rem.id ? conflicts[0].b.title : conflicts[0].a.title)}"</strong> — Move to free slot:</div><div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">${btns}</div>`;
       el.reminderConflictWarning.querySelectorAll('[data-slot-iso]').forEach((b) => {
         b.addEventListener('click', () => {
           const target = state.reminders.find((x) => x.id === b.dataset.slotRem);
@@ -4736,32 +4762,14 @@
       });
     }
 
-    if (el.undoBtn && window.MindfluxHistory) {
+    if (el.undoBtn) {
       el.undoBtn.addEventListener('click', () => {
-        const curJson = JSON.stringify(serializeStatePayload());
-        const snap = window.MindfluxHistory.undo(curJson);
-        const parsed = snap && window.MindfluxCore?.safeJsonParse(snap, null);
-        if (parsed) {
-          AudioFX.playSelect();
-          applySavedStateObject(parsed);
-          saveState({ skipHistory: true });
-          renderAll();
-          showToast('↩️ Undid last change');
-        }
+        performHistoryStep(false);
       });
     }
-    if (el.redoBtn && window.MindfluxHistory) {
+    if (el.redoBtn) {
       el.redoBtn.addEventListener('click', () => {
-        const curJson = JSON.stringify(serializeStatePayload());
-        const snap = window.MindfluxHistory.redo(curJson);
-        const parsed = snap && window.MindfluxCore?.safeJsonParse(snap, null);
-        if (parsed) {
-          AudioFX.playSelect();
-          applySavedStateObject(parsed);
-          saveState({ skipHistory: true });
-          renderAll();
-          showToast('↪️ Redid change');
-        }
+        performHistoryStep(true);
       });
     }
     if (el.openTrashBtn && el.trashModal) {
@@ -6202,19 +6210,7 @@
         const tag = (ev.target && ev.target.tagName || '').toLowerCase();
         if (tag === 'input' || tag === 'textarea' || ev.target?.isContentEditable) return;
         ev.preventDefault();
-        const curJson = JSON.stringify(serializeStatePayload());
-        const snapJson = ev.shiftKey
-          ? window.MindfluxHistory.redo(curJson)
-          : window.MindfluxHistory.undo(curJson);
-        if (snapJson) {
-          const parsed = window.MindfluxCore.safeJsonParse(snapJson, null);
-          if (parsed) {
-            applySavedStateObject(parsed);
-            saveState({ skipHistory: true });
-            renderAll();
-            showToast(ev.shiftKey ? '↪️ Redid last change' : '↩️ Undid last change');
-          }
-        }
+        performHistoryStep(Boolean(ev.shiftKey));
       });
 
       // Diagnostics summary button inside Cloud Setup Modal
