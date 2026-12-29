@@ -1,7 +1,7 @@
 /**
  * MindFlux Service Worker — Offline-First Caching, Safe Updates & Notification Delivery
  */
-const CACHE_VERSION = 'mindflux-v20261229-3';
+const CACHE_VERSION = 'mindflux-v20261229-4';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -78,19 +78,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-while-revalidate for static app assets (ignoreSearch handles cache-busted ?v= query strings offline)
+  // Version-aware cache lookup: exact ?v= match first, network on new deploy, ignoreSearch only when offline
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
-      const fetchPromise = fetch(req)
-        .then((res) => {
-          if (res && res.ok && res.type === 'basic') {
-            const clone = res.clone();
-            caches.open(CACHE_VERSION).then((c) => c.put(req, clone)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || fetchPromise;
+    caches.match(req).then((cached) => {
+      const fetchPromise = fetch(req).then((res) => {
+        if (res && res.ok && res.type === 'basic') {
+          const clone = res.clone();
+          caches.open(CACHE_VERSION).then((c) => c.put(req, clone)).catch(() => {});
+        }
+        return res;
+      });
+      if (cached) {
+        fetchPromise.catch(() => {});
+        return cached;
+      }
+      return fetchPromise.catch(() => caches.match(req, { ignoreSearch: true }));
     })
   );
 });
